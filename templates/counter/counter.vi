@@ -1,0 +1,22 @@
+<# The data and what can change it. No screens here. #>
+count = 0
+goal = 20
+
+change(amount):
+  count = count + amount
+  if (count < 0):
+    count = 0
+
+reset():
+  count = 0
+
+<# How far to the goal, from 0 to 100 #>
+progress():
+  if (count >= goal):
+    return 100
+  return count * 100 / goal
+
+status():
+  if (count >= goal):
+    return "Goal reached. Nice work!"
+  return "{goal - count} more to reach {goal}"

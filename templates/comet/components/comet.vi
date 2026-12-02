@@ -1,0 +1,34 @@
+from theme.vi import *
+from world.vi import COMET_X, comet_y, trail
+
+<# The comet: a tail of fading sparks that follows where it just was,
+   a soft glow, and a bright head. #>
+<# It covers the whole sky (same size as the field), so its parts can use
+   the same x and y as everything else. #>
+comet_parts:
+  width: 100
+  height: 160
+  position: [50, 50]
+  children_direction: column
+  children: [spark(trail[2], 9.5, 2.6, tail_3), spark(trail[1], 7, 3.4, tail_2), spark(trail[0], 4.5, 4.4, tail_1), comet_halo, comet_head]
+
+spark(y, behind, size, tint):
+  width: size
+  height: size
+  shape: circle
+  color: tint
+  position: [COMET_X - behind, y]
+
+comet_halo:
+  width: 12
+  height: 12
+  shape: circle
+  color: comet_glow
+  position: [COMET_X, comet_y]
+
+comet_head:
+  width: 6
+  height: 6
+  shape: circle
+  color: comet_core
+  position: [COMET_X, comet_y]

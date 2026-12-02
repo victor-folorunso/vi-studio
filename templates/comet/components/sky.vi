@@ -1,0 +1,9 @@
+from theme.vi import *
+
+<# A tiny star. Stars drift slowly left, behind everything else. #>
+star(s):
+  width: s.size
+  height: s.size
+  shape: circle
+  color: star_light
+  position: [s.x, s.y]

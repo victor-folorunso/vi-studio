@@ -1,0 +1,40 @@
+from theme.vi import *
+from tasks.vi import add_task
+
+<# Add what was typed, then empty the field #>
+add_from_input():
+  add_task(new_task.text_content)
+  new_task:
+    text_content: ""
+
+<# A white bar with a text field and a round + button #>
+input_bar:
+  width: max
+  color: white
+  shape: sqircle
+  self_padding_top: 8
+  self_padding_bottom: 8
+  self_padding_left: 8
+  self_padding_right: 8
+  children: [new_task, add_button]
+
+new_task:
+  type: input
+  width: 84
+  placeholder: "Add a task…"
+  on_click: add_from_input()
+
+add_button:
+  width: 14
+  height: 14
+  shape: circle
+  color: violet
+  align_children: center
+  on_click: add_from_input()
+  children: [add_icon]
+
+  add_icon:
+    type: icon
+    icon: "plus"
+    icon_size: 26
+    color: white

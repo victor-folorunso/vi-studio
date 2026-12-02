@@ -1,0 +1,45 @@
+from theme.vi import *
+from counter.vi import count, goal, progress, status
+
+<# The white card with the big number and a bar that fills up to the goal #>
+progress_card:
+  width: max
+  color: white
+  shape: sqircle
+  self_padding_top: 28
+  self_padding_bottom: 28
+  self_padding_left: 24
+  self_padding_right: 24
+  children_padding: 14
+  align_children: center
+  children: [big_number, caption, bar, status_line]
+
+  big_number:
+    text_content: "{count}"
+    text_font: bold
+    text_font_size: 88
+    text_color: violet
+
+  caption:
+    text_content: "taps today"
+    text_font_size: 15
+    text_color: muted
+
+  bar:
+    width: max
+    height: 3
+    shape: sqircle
+    color: track
+    children: [bar_fill]
+
+    bar_fill:
+      width: progress()
+      height: max
+      shape: sqircle
+      color: violet
+
+  status_line:
+    text_content: status()
+    text_font: semibold
+    text_font_size: 15
+    text_color: ink

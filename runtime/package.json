@@ -1,0 +1,15 @@
+{
+  "name": "vi-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vi runtime library. src/ is copied into each generated Expo app as ./vi/runtime.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "sync": "node sync-to-template.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

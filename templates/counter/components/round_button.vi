@@ -1,0 +1,19 @@
+from theme.vi import *
+from counter.vi import change
+
+<# A round button that changes the count by `amount`.
+   The big one (the + 1) is filled; the others are soft. #>
+round_button(amount, size, filled):
+  width: size
+  height: size
+  shape: circle
+  color: violet if (filled) else violet_soft
+  align_children: center
+  on_click: change(amount)
+  children: [round_button_label(amount, filled)]
+
+round_button_label(amount, filled):
+  text_content: "+{amount}" if (amount > 0) else "{amount}"
+  text_font: bold
+  text_font_size: 26 if (filled) else 18
+  text_color: white if (filled) else violet

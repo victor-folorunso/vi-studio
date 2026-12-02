@@ -1,0 +1,41 @@
+from theme.vi import *
+from tasks.vi import toggle_task, delete_task
+
+<# One white card per task. repeat_by makes one for each item in the list. #>
+task_row(tasks):
+  task = tasks[repeat_by.index]
+  repeat_by: 1, length(tasks)
+  width: max
+  color: white
+  shape: sqircle
+  children_padding: 10
+  self_padding_top: 14
+  self_padding_bottom: 14
+  self_padding_left: 14
+  self_padding_right: 14
+  on_swipe_left: delete_task(task)
+  children: [check(task), task_text(task), delete_button(task)]
+
+check(task):
+  type: icon
+  width: 10
+  icon: "check_circle" if (task.done) else "circle_outline"
+  icon_size: 26
+  color: violet if (task.done) else faint
+  on_click: toggle_task(task)
+
+task_text(task):
+  width: 74
+  text_content: task.text
+  text_font_size: 17
+  text_font: "strikethrough" if (task.done) else "normal"
+  text_color: muted if (task.done) else ink
+  on_click: toggle_task(task)
+
+delete_button(task):
+  type: icon
+  width: 10
+  icon: "close"
+  icon_size: 20
+  color: faint
+  on_click: delete_task(task)

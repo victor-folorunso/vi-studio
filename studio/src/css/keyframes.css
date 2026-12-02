@@ -1,0 +1,146 @@
+/* ══════════════════════════════════════════════════════════════
+   KEYFRAMES: www subset
+   Only keyframes referenced by www's CSS classes are kept.
+══════════════════════════════════════════════════════════════ */
+
+/* ── Rotation ── */
+@keyframes spin-slow    { to { transform: rotate(360deg); } }
+@keyframes spin-fast    { to { transform: rotate(360deg); } }
+
+/* ── Fade / Reveal ── */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(40px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes reveal-down {
+  from { opacity: 0; transform: translateY(-28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes reveal-left {
+  from { opacity: 0; transform: translateX(40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes reveal-right {
+  from { opacity: 0; transform: translateX(-40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes reveal-scale {
+  from { opacity: 0; transform: scale(0.88); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ── Float / Idle ── */
+@keyframes drift {
+  0%   { transform: translate(0, 0) rotate(0deg); }
+  25%  { transform: translate(10px, -8px) rotate(1deg); }
+  50%  { transform: translate(-6px, -16px) rotate(-0.5deg); }
+  75%  { transform: translate(-12px, -5px) rotate(0.8deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+/* ── Pulse / Breathe ── */
+@keyframes breathe {
+  0%, 100% { opacity: 0.3; transform: scale(1); }
+  50%       { opacity: 1;   transform: scale(1.14); }
+}
+
+/* ── Electric / Energy ── */
+@keyframes beam-pulse {
+  0%, 100% { opacity: 0.4; transform: scaleY(1); }
+  50%       { opacity: 1;   transform: scaleY(1.04); }
+}
+@keyframes arc-flash {
+  0%, 90%, 100% { opacity: 0; }
+  91%, 93%      { opacity: 1; }
+  92%, 94%      { opacity: 0.3; }
+  95%           { opacity: 0.9; }
+}
+@keyframes electric-flicker {
+  0%, 94%, 100% { opacity: 1; }
+  95%  { opacity: 0.4; }
+  96%  { opacity: 1; }
+  97%  { opacity: 0.2; }
+  98%  { opacity: 0.95; }
+}
+
+/* ── Neon / Glow ── */
+@keyframes neon-pulse {
+  0%, 100% {
+    text-shadow:
+      0 0 6px var(--blue-glow-xl),
+      0 0 20px var(--blue-glow-lg),
+      0 0 40px var(--blue-glow-md);
+  }
+  50% {
+    text-shadow:
+      0 0 10px var(--blue-glow-xl),
+      0 0 40px var(--blue-glow-lg),
+      0 0 80px var(--blue-glow-md),
+      0 0 140px var(--blue-glow);
+  }
+}
+@keyframes border-glow-pulse {
+  0%, 100% { border-color: var(--blue-edge); box-shadow: 0 0 8px var(--blue-glow-sm); }
+  50%       { border-color: var(--blue-edge-lg); box-shadow: 0 0 30px var(--blue-glow-md); }
+}
+
+/* ── Mesh / Background motion ── */
+@keyframes mesh-shift {
+  0%, 100% { background-position: 0% 0%, 100% 100%, 50% 50%; }
+  33%       { background-position: 100% 0%, 0% 100%, 60% 40%; }
+  66%       { background-position: 50% 100%, 50% 0%, 40% 60%; }
+}
+@keyframes aurora {
+  0%, 100% {
+    background-position: 0% 50%, 100% 50%, 50% 0%;
+    opacity: 0.6;
+  }
+  50% {
+    background-position: 100% 50%, 0% 50%, 50% 100%;
+    opacity: 1;
+  }
+}
+@keyframes grid-glow {
+  0%, 100% { opacity: 0.4; }
+  50%       { opacity: 0.9; }
+}
+
+/* ── Text animations ── */
+@keyframes gradient-flow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes text-shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+/* ── Bounce / Micro ── */
+@keyframes shimmer {
+  0%   { transform: translateX(-100%) skewX(-15deg); }
+  100% { transform: translateX(200%) skewX(-15deg); }
+}
+@keyframes ripple-out {
+  0%   { transform: scale(0.5); opacity: 0.8; }
+  100% { transform: scale(3);   opacity: 0; }
+}
+@keyframes cursor-ring {
+  0%   { transform: translate(-50%, -50%) scale(1);   opacity: 0.8; }
+  100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; }
+}
+
+/* ── Border snake ── */
+@keyframes border-snake-spin {
+  from { --border-angle: 0deg; }
+  to   { --border-angle: 360deg; }
+}
+@keyframes border-snake-idle {
+  0%, 80%  { --border-angle: 0deg;   opacity: 0; }
+  81%      { --border-angle: 0deg;   opacity: 1; }
+  97%      { --border-angle: 360deg; opacity: 1; }
+  100%     { --border-angle: 360deg; opacity: 0; }
+}

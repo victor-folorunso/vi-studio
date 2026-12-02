@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+target/
+.svelte-kit/
+.expo/
+web-build/
+*.log
+logs/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+# per-project preview workspaces created by Vi Studio
+.vi/

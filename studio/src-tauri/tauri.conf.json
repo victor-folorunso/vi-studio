@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Vi Studio",
+  "version": "0.1.0",
+  "identifier": "dev.vilang.studio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Vi Studio",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 900,
+        "minHeight": 560,
+        "decorations": false,
+        "transparent": true,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "Vi",
+    "shortDescription": "Vi Studio",
+    "longDescription": "Vi Studio: write Vi, see your app live in a phone frame, run it on your phone with Expo Go.",
+    "category": "DeveloperTool",
+    "fileAssociations": [
+      {
+        "ext": [
+          "vi"
+        ],
+        "name": "Vi source file",
+        "description": "Vi source file",
+        "role": "Editor",
+        "mimeType": "text/x-vi"
+      }
+    ],
+    "resources": {
+      "../../preview-template/App.tsx": "preview-template/App.tsx",
+      "../../preview-template/app.json": "preview-template/app.json",
+      "../../preview-template/index.ts": "preview-template/index.ts",
+      "../../preview-template/package.json": "preview-template/package.json",
+      "../../preview-template/package-lock.json": "preview-template/package-lock.json",
+      "../../preview-template/tsconfig.json": "preview-template/tsconfig.json",
+      "../../preview-template/.gitignore": "preview-template/.gitignore",
+      "../../preview-template/assets/": "preview-template/assets/",
+      "../../runtime/src/": "runtime/",
+      "../../templates/": "templates/"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}

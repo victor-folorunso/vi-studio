@@ -1,0 +1,45 @@
+<# Your app starts here. Its settings live in config.vi. #>
+import config.vi
+
+main home:
+  color: rgb(247, 246, 252)
+  align_children: center
+  children: [welcome_card]
+
+  welcome_card:
+    width: 86
+    color: white
+    shape: sqircle
+    self_padding_top: 32
+    self_padding_bottom: 32
+    self_padding_left: 24
+    self_padding_right: 24
+    children_padding: 12
+    align_children: center
+    children: [badge, title, subtitle]
+
+    badge:
+      width: 18
+      height: 18
+      shape: circle
+      color: rgb(237, 233, 255)
+      align_children: center
+      children: [badge_icon]
+
+      badge_icon:
+        type: icon
+        icon: "star"
+        icon_size: 30
+        color: rgb(109, 74, 255)
+
+    title:
+      text_content: "Hello, Vi!"
+      text_font: bold
+      text_font_size: 28
+      text_color: rgb(28, 25, 46)
+
+    subtitle:
+      align_children: center
+      text_content: "Edit main.vi and watch this screen change."
+      text_font_size: 16
+      text_color: rgb(110, 106, 130)

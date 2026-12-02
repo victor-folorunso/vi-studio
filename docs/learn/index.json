@@ -1,0 +1,277 @@
+{
+  "lessons": [
+    {
+      "id": "welcome",
+      "file": "01-welcome.md",
+      "title": "Welcome to Vi",
+      "section": "Getting started",
+      "summary": "What Vi is and how Vi Studio works."
+    },
+    {
+      "id": "first-app",
+      "file": "02-first-app.md",
+      "title": "Your first app",
+      "section": "Getting started",
+      "summary": "A complete counter app, line by line."
+    },
+    {
+      "id": "new-project",
+      "file": "03-new-project.md",
+      "title": "Projects and templates",
+      "section": "Getting started",
+      "summary": "New Project, Create blank project, and how a project is laid out."
+    },
+    {
+      "id": "comments-and-names",
+      "file": "04-comments-and-names.md",
+      "title": "Comments and naming",
+      "section": "Language basics",
+      "summary": "<# comments #> and snake_case names."
+    },
+    {
+      "id": "containers",
+      "file": "05-containers.md",
+      "title": "Containers",
+      "section": "Language basics",
+      "summary": "Everything on screen is a container."
+    },
+    {
+      "id": "types",
+      "file": "06-types.md",
+      "title": "Types and inference",
+      "section": "Language basics",
+      "summary": "How Vi tells containers, functions and variables apart."
+    },
+    {
+      "id": "data",
+      "file": "07-data.md",
+      "title": "Data: arrays and objects",
+      "section": "Language basics",
+      "summary": "Lists, objects, implicit arrays and key-value pairs."
+    },
+    {
+      "id": "booleans",
+      "file": "08-booleans.md",
+      "title": "Booleans and comparisons",
+      "section": "Language basics",
+      "summary": "true, false, !, and comparisons."
+    },
+    {
+      "id": "functions",
+      "file": "09-functions.md",
+      "title": "Functions",
+      "section": "Language basics",
+      "summary": "Your own functions, nested functions and built-ins."
+    },
+    {
+      "id": "control-flow",
+      "file": "10-control-flow.md",
+      "title": "Conditions and loops",
+      "section": "Language basics",
+      "summary": "if / else, the inline if, for and while."
+    },
+    {
+      "id": "console-programs",
+      "file": "11-console-programs.md",
+      "title": "Programs without a screen",
+      "section": "Language basics",
+      "summary": "main functions and print()."
+    },
+    {
+      "id": "main-container",
+      "file": "12-main-container.md",
+      "title": "The main container",
+      "section": "Building apps",
+      "summary": "Where every app starts."
+    },
+    {
+      "id": "config",
+      "file": "13-config.md",
+      "title": "The config block",
+      "section": "Building apps",
+      "summary": "App name, icon, splash screen, store id; kept in config.vi."
+    },
+    {
+      "id": "repeat-by",
+      "file": "14-repeat-by.md",
+      "title": "Repeating containers",
+      "section": "Building apps",
+      "summary": "Grids and lists with repeat_by."
+    },
+    {
+      "id": "accessing-containers",
+      "file": "15-accessing-containers.md",
+      "title": "Reaching other containers",
+      "section": "Building apps",
+      "summary": "id, parent.child and reading values."
+    },
+    {
+      "id": "scope",
+      "file": "16-scope.md",
+      "title": "Scope",
+      "section": "Building apps",
+      "summary": "Local and global containers."
+    },
+    {
+      "id": "updating-the-display",
+      "file": "17-updating-the-display.md",
+      "title": "Changing the screen",
+      "section": "Building apps",
+      "summary": "Modify containers at run time, and wait_sec."
+    },
+    {
+      "id": "timers",
+      "file": "18-timers.md",
+      "title": "Timers and games",
+      "section": "Building apps",
+      "summary": "every(), stop(), on_touch and placing things with position."
+    },
+    {
+      "id": "imports",
+      "file": "19-imports.md",
+      "title": "Imports: one app, many files",
+      "section": "Building apps",
+      "summary": "Splitting an app into config, data, screens and components."
+    },
+    {
+      "id": "good-habits",
+      "file": "20-good-habits.md",
+      "title": "Errors and good habits",
+      "section": "Building apps",
+      "summary": "How to organise a project, what the compiler checks, best practices."
+    },
+    {
+      "id": "studio-inspect",
+      "file": "21-studio-inspect.md",
+      "title": "Inspect, move and lay out",
+      "section": "Vi Studio",
+      "summary": "Find a container’s code, drag it somewhere else, set its layout."
+    },
+    {
+      "id": "studio-build",
+      "file": "22-studio-build.md",
+      "title": "Build for Android and iOS",
+      "section": "Vi Studio",
+      "summary": "Store builds and test builds in Expo’s cloud."
+    },
+    {
+      "id": "studio-git",
+      "file": "23-studio-git.md",
+      "title": "Source Control (Git)",
+      "section": "Vi Studio",
+      "summary": "Commits, diffs and publishing to GitHub."
+    },
+    {
+      "id": "studio-assistant",
+      "file": "24-studio-assistant.md",
+      "title": "The Assistant",
+      "section": "Vi Studio",
+      "summary": "A local AI helper that proposes edits you can apply."
+    },
+    {
+      "id": "attr-basics",
+      "file": "25-attr-basics.md",
+      "title": "Attribute syntax",
+      "section": "Attribute reference",
+      "summary": "How attribute values are written."
+    },
+    {
+      "id": "attr-layout",
+      "file": "26-attr-layout.md",
+      "title": "Visibility, size and position",
+      "section": "Attribute reference",
+      "summary": "visibility, width, height, shape, position."
+    },
+    {
+      "id": "attr-appearance",
+      "file": "27-attr-appearance.md",
+      "title": "Colours and images",
+      "section": "Attribute reference",
+      "summary": "color, shades, rgb(), background images."
+    },
+    {
+      "id": "attr-text",
+      "file": "28-attr-text.md",
+      "title": "Text",
+      "section": "Attribute reference",
+      "summary": "text_content and text styling."
+    },
+    {
+      "id": "attr-alignment",
+      "file": "29-attr-alignment.md",
+      "title": "Alignment, padding and margin",
+      "section": "Attribute reference",
+      "summary": "align_self, align_children, paddings, margin."
+    },
+    {
+      "id": "attr-children",
+      "file": "30-attr-children.md",
+      "title": "Children",
+      "section": "Attribute reference",
+      "summary": "children lists and inline containers."
+    },
+    {
+      "id": "attr-behavior",
+      "file": "31-attr-behavior.md",
+      "title": "Buttons, inputs and icons",
+      "section": "Attribute reference",
+      "summary": "type, scrollable, placeholder, icon, id."
+    },
+    {
+      "id": "attr-events",
+      "file": "32-attr-events.md",
+      "title": "Events",
+      "section": "Attribute reference",
+      "summary": "on_click, on_touch, long press, swipes and on_collide."
+    },
+    {
+      "id": "attr-media",
+      "file": "33-attr-media.md",
+      "title": "Sound and video",
+      "section": "Attribute reference",
+      "summary": "play(), audio_content and video_content."
+    },
+    {
+      "id": "example-counter",
+      "file": "34-example-counter.md",
+      "title": "Example: counter",
+      "section": "Examples",
+      "summary": "A tally with a goal, split into files."
+    },
+    {
+      "id": "example-todo",
+      "file": "35-example-todo.md",
+      "title": "Example: to-do app",
+      "section": "Examples",
+      "summary": "Lists, inputs, repeat_by and an empty state."
+    },
+    {
+      "id": "example-tictactoe",
+      "file": "36-example-tictactoe.md",
+      "title": "Example: tic-tac-toe",
+      "section": "Examples",
+      "summary": "A two-player game with a 3×3 grid and a scoreboard."
+    },
+    {
+      "id": "example-comet",
+      "file": "37-example-comet.md",
+      "title": "Example: Comet Glide",
+      "section": "Examples",
+      "summary": "A tap-to-fly arcade game with every() and position."
+    },
+    {
+      "id": "keywords",
+      "file": "38-keywords.md",
+      "title": "Keywords",
+      "section": "Cheat sheet",
+      "summary": "Every keyword and built-in at a glance."
+    },
+    {
+      "id": "quick-reference",
+      "file": "39-quick-reference.md",
+      "title": "Quick reference",
+      "section": "Cheat sheet",
+      "summary": "The syntax on one page."
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1024" height="1024">
+  <title>Vi glyph, one colour</title>
+  <defs>
+    <mask id="holes">
+      <rect width="120" height="120" fill="#fff"/>
+      <rect x="32" y="30" width="56" height="12" rx="6" fill="#000"/>
+      <rect x="44" y="50" width="32" height="12" rx="6" fill="#000"/>
+      <rect x="53" y="70" width="14" height="11" rx="5.5" fill="#000"/>
+    </mask>
+  </defs>
+  <polygon points="14,20 106,20 60,102" fill="#000" stroke="#000" stroke-width="10" stroke-linejoin="round" mask="url(#holes)"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1024" height="1024">
+  <title>Vi icon</title>
+  <rect width="120" height="120" rx="27" fill="#17112B"/>
+  <polygon points="14,20 106,20 60,102" fill="#6D4AFF" stroke="#6D4AFF" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="32" y="30" width="56" height="12" rx="6" fill="#FFFFFF"/>
+  <rect x="44" y="50" width="32" height="12" rx="6" fill="#DCD2FF"/>
+  <rect x="53" y="70" width="14" height="11" rx="5.5" fill="#B9A8FF"/>
+</svg>

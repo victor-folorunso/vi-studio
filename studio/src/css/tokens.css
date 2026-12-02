@@ -1,0 +1,183 @@
+/* ══════════════════════════════════════════════════════════════
+   DESIGN TOKENS (from wibro)
+══════════════════════════════════════════════════════════════ */
+
+:root {
+
+  /* ── Backgrounds: absolute void to deep navy ── */
+  --void:    #000000;
+  --bg-0:    #010106;
+  --bg-1:    #03030e;
+  --bg-2:    #07071a;
+  --bg-3:    #0c0c24;
+  --bg-4:    #12122e;
+  --bg-5:    #181838;
+  --bg-6:    #202048;
+  --bg-7:    #2a2a5a;
+
+  /* ── Text ── */
+  --text:    #eef4ff;
+  --text-2:  #7a90c8;
+  --text-3:  #3a4870;
+  --text-4:  #1e2440;
+
+  /* ── Electric Blue ── */
+  --blue-core:    #e8f8ff;
+  --blue-flash:   #80eaff;
+  --blue-neon:    #00f5ff;
+  --blue-bright:  #00d4ff;
+  --blue:         #00aaff;
+  --blue-mid:     #0077dd;
+  --blue-deep:    #0044aa;
+  --blue-dark:    #002266;
+  --blue-abyss:   #00112e;
+
+  /* Glow variants */
+  --blue-glow-xs:  rgba(0, 213, 255, 0.08);
+  --blue-glow-sm:  rgba(0, 213, 255, 0.15);
+  --blue-glow:     rgba(0, 213, 255, 0.3);
+  --blue-glow-md:  rgba(0, 213, 255, 0.5);
+  --blue-glow-lg:  rgba(0, 213, 255, 0.7);
+  --blue-glow-xl:  rgba(0, 245, 255, 0.9);
+
+  /* Edge lines */
+  --blue-edge-xs:  rgba(0, 213, 255, 0.08);
+  --blue-edge-sm:  rgba(0, 213, 255, 0.15);
+  --blue-edge:     rgba(0, 213, 255, 0.25);
+  --blue-edge-md:  rgba(0, 213, 255, 0.45);
+  --blue-edge-lg:  rgba(0, 245, 255, 0.7);
+
+  /* ── AI Violet ── */
+  --ai-core:    #f0e8ff;
+  --ai-flash:   #d4aaff;
+  --ai-bright:  #c084ff;
+  --ai:         #a855f7;
+  --ai-mid:     #7c3aed;
+  --ai-deep:    #4c1d95;
+  --ai-dark:    #2e1065;
+  --ai-glow:    rgba(168, 85, 247, 0.35);
+  --ai-glow-sm: rgba(168, 85, 247, 0.15);
+  --ai-edge:    rgba(168, 85, 247, 0.3);
+
+  /* ── Status ── */
+  --green:        #00ff9d;
+  --green-glow:   rgba(0, 255, 157, 0.3);
+  --yellow:       #ffe600;
+  --yellow-glow:  rgba(255, 230, 0, 0.25);
+  --red:          #ff1a4b;
+  --red-glow:     rgba(255, 26, 75, 0.3);
+
+  /* ── Lines ── */
+  --line:         rgba(255, 255, 255, 0.05);
+  --line-2:       rgba(255, 255, 255, 0.09);
+  --line-blue:    rgba(0, 213, 255, 0.14);
+  --line-blue-sm: rgba(0, 213, 255, 0.07);
+  --line-ai:      rgba(168, 85, 247, 0.16);
+
+  /* ── Typography ── */
+  --font:         'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-display: 'Syne', 'DM Sans', system-ui, sans-serif;
+  --mono:         'DM Mono', 'Fira Code', 'Cascadia Code', monospace;
+
+  /* ── Spacing ── */
+  --s-1:  0.25rem;  --s-2:  0.5rem;   --s-3:  0.75rem;
+  --s-4:  1rem;     --s-5:  1.5rem;   --s-6:  2rem;
+  --s-7:  3rem;     --s-8:  4rem;     --s-9:  6rem;
+  --s-10: 8rem;     --s-11: 12rem;    --s-12: 16rem;
+
+  /* ── Border radius ── */
+  --r-xs:   2px;  --r-sm:   4px;  --r-md:   8px;
+  --r-lg:   12px; --r-xl:   20px; --r-2xl:  32px;
+  --r-full: 9999px;
+
+  /* ── Depth tokens ── */
+  --raise:
+    0 1px 0 rgba(255,255,255,0.1) inset,
+    0 -1px 0 rgba(0,0,0,0.7) inset,
+    0 2px 0 rgba(0,0,0,0.5),
+    0 4px 14px rgba(0,0,0,0.75),
+    0 1px 3px rgba(0,0,0,0.5);
+
+  --press:
+    0 3px 8px rgba(0,0,0,0.95) inset,
+    0 1px 0 rgba(0,0,0,0.8) inset,
+    0 -1px 0 rgba(255,255,255,0.02) inset;
+
+  --raise-blue:
+    0 1px 0 rgba(255,255,255,0.2) inset,
+    0 -1px 0 rgba(0,0,100,0.6) inset,
+    0 4px 18px rgba(0,0,0,0.7),
+    0 0 20px rgba(0, 212, 255, 0.5),
+    0 0 60px rgba(0, 212, 255, 0.2),
+    0 0 120px rgba(0, 212, 255, 0.08),
+    0 0 1px rgba(0, 245, 255, 0.9);
+
+  --raise-blue-hot:
+    0 1px 0 rgba(255,255,255,0.3) inset,
+    0 -1px 0 rgba(0,0,100,0.7) inset,
+    0 4px 20px rgba(0,0,0,0.7),
+    0 0 30px rgba(0, 245, 255, 0.7),
+    0 0 80px rgba(0, 212, 255, 0.4),
+    0 0 160px rgba(0, 212, 255, 0.15),
+    0 0 2px rgba(232, 248, 255, 1);
+
+  --raise-ai:
+    0 1px 0 rgba(255,255,255,0.2) inset,
+    0 -1px 0 rgba(60,0,100,0.6) inset,
+    0 4px 18px rgba(0,0,0,0.7),
+    0 0 20px rgba(168, 85, 247, 0.5),
+    0 0 60px rgba(168, 85, 247, 0.2),
+    0 0 1px rgba(200, 130, 255, 0.9);
+
+  --card-hover:
+    0 16px 50px rgba(0,0,0,0.65),
+    0 4px 14px rgba(0,0,0,0.45),
+    0 0 0 1px rgba(0, 212, 255, 0.18),
+    inset 0 1px 0 rgba(255,255,255,0.07);
+
+  --card-raise:
+    inset 0  1px 0 rgba(255,255,255,0.07),
+    inset 0 -1px 0 rgba(0,0,0,0.5),
+    0 0 0 1px rgba(255,255,255,0.04),
+    0 2px 4px rgba(0,0,0,0.6),
+    0 8px 24px rgba(0,0,0,0.5),
+    0 0 0 1px rgba(0,213,255,0.04),
+    0 0 20px rgba(0,213,255,0.04);
+
+  --card-raise-blue:
+    inset 0  1px 0 rgba(0,245,255,0.1),
+    inset 0 -1px 0 rgba(0,0,60,0.6),
+    0 0 0 1px rgba(0,213,255,0.1),
+    0 2px 4px rgba(0,0,0,0.6),
+    0 8px 28px rgba(0,0,0,0.5),
+    0 0 16px rgba(0,213,255,0.07);
+
+  --card-raise-ai:
+    inset 0  1px 0 rgba(200,130,255,0.1),
+    inset 0 -1px 0 rgba(30,0,60,0.6),
+    0 0 0 1px rgba(168,85,247,0.12),
+    0 2px 4px rgba(0,0,0,0.6),
+    0 8px 28px rgba(0,0,0,0.5),
+    0 0 16px rgba(168,85,247,0.07);
+
+  --card-raise-hover:
+    inset 0  1px 0 rgba(0,245,255,0.14),
+    inset 0 -1px 0 rgba(0,0,80,0.7),
+    0 0 0 1px rgba(0,213,255,0.2),
+    0 4px 8px rgba(0,0,0,0.7),
+    0 12px 40px rgba(0,0,0,0.55),
+    0 0 30px rgba(0,213,255,0.12),
+    0 0 60px rgba(0,213,255,0.05);
+
+  /* ── Noise grain ── */
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+
+  /* ── Easing ── */
+  --ease-out-expo:  cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-back:  cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out:    cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring:    cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ease-bounce:    cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+
+}

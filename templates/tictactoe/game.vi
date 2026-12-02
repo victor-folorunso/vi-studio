@@ -1,0 +1,28 @@
+<# Whose turn it is, who won, and the running score. No screens here. #>
+current_player = "X"
+game_over = false
+winner = ""
+x_wins = 0
+o_wins = 0
+draws = 0
+
+<# Called once when a game ends: "X", "O" or "Draw" #>
+finish(result):
+  game_over = true
+  winner = result
+  if (result == "X"):
+    x_wins = x_wins + 1
+  else if (result == "O"):
+    o_wins = o_wins + 1
+  else:
+    draws = draws + 1
+
+next_turn():
+  current_player = "O" if (current_player == "X") else "X"
+
+status():
+  if (not game_over):
+    return "{current_player}'s turn"
+  if (winner == "Draw"):
+    return "It's a draw"
+  return "{winner} wins!"

@@ -1,0 +1,158 @@
+<# 
+  Vi Language Syntax Test
+  This file tests all syntax highlighting features
+#>
+
+<# Variables and Data Types #>
+count = 0
+score = 100
+pi = 3.14
+name = "Alice"
+active = true
+items = [1, 2, 3]
+colors = red, blue, green
+user = {name: "Bob", age: 25}
+
+<# Functions #>
+increment():
+  count = count + 1
+  return count
+
+calculate(x, y):
+  result = x + y
+  if (result > 10):
+    return max
+  else:
+    return result
+
+<# Nested function #>
+outer():
+  inner(n):
+    return n * 2
+  value = inner(5)
+
+<# Built-in functions #>
+random_value = random(1, 100)
+array_length = length(items)
+wait_sec(3)
+go_to(settings)
+go_back()
+
+<# Config #>
+config:
+  title: "Test App"
+  icon: "assets/icon.png"
+  splash:
+    color: purple
+    logo: "assets/logo.png"
+    duration: 2
+  screens:
+    mobile: 0 to 600
+    tablet: 600 to 1024
+    desktop: 1024 to max
+
+<# Main Container #>
+main app:
+  width: 100
+  height: max
+  color: white
+  background_image: "assets/bg.png"
+  align_children: center
+  children: [header, body, footer]
+
+<# Container with all attributes #>
+header:
+  width: 90
+  height: 10
+  color: blue[600]
+  shape: sqircle
+  align_self: top, center
+  margin: 10
+  visibility: true
+  text_content: "Hello {name}!"
+  text_font: bold
+  text_font_size: 24
+  text_color: white
+
+<# Button #>
+button:
+  type: button
+  width: 30
+  height: 8
+  color: green
+  text_content: "Click Me"
+  on_click: increment()
+  on_long_press: show_menu()
+
+<# Input #>
+input_field:
+  type: input
+  width: 50
+  placeholder: "Enter your name..."
+
+<# Icon #>
+icon_btn:
+  type: icon
+  icon: "plus"
+  color: blue
+  on_click: add_item()
+
+<# Dynamic Grid #>
+grid:
+  repeat_by: 3, 3
+  width: 18
+  height: 18
+  color: gray[200]
+  text_content: ""
+  on_click: toggle(grid)
+
+<# Control Flow #>
+update_status():
+  if (score > 90):
+    status = "excellent"
+  else if (score > 70):
+    status = "good"
+  else:
+    status = "needs work"
+  
+  for item in items:
+    process(item)
+  
+  while (count < 10):
+    count = count + 1
+
+<# Ternary #>
+message = "Active" if (active) else "Inactive"
+color_value = green if (score > 50) else red
+
+<# Operators #>
+sum = 10 + 5
+diff = 20 - 8
+product = 3 * 4
+quotient = 10 / 2
+is_equal = (count == 0)
+is_greater = (score >= 100)
+logic = true and false or not active
+
+<# Container modification #>
+change_color():
+  header:
+    color: red
+    text_content: "Updated!"
+
+<# Import statements #>
+from "utils.vi" import helper
+from "components.vi" import card, button
+import "shared.vi"
+from "https://example.com/lib.vi" import *
+
+<# Multi-screen navigation #>
+settings:
+  width: 100
+  height: max
+  children: [back_button]
+
+back_button:
+  type: button
+  text_content: "Back"
+  on_click: go_back()

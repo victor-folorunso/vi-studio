@@ -1,0 +1,39 @@
+from theme.vi import *
+from tasks.vi import progress, summary
+
+<# Title, how much is done, and a bar that fills up #>
+header:
+  width: max
+  children_padding: 6
+  children: [eyebrow, title, summary_line, bar]
+
+  eyebrow:
+    text_content: "TODAY"
+    text_font: bold
+    text_font_size: 13
+    text_color: violet
+
+  title:
+    text_content: "My tasks"
+    text_font: bold
+    text_font_size: 32
+    text_color: ink
+
+  summary_line:
+    text_content: summary()
+    text_font_size: 15
+    text_color: muted
+
+  bar:
+    width: max
+    height: 2
+    shape: sqircle
+    color: track
+    margin: [8, 0, 0, 0]
+    children: [bar_fill]
+
+    bar_fill:
+      width: progress()
+      height: max
+      shape: sqircle
+      color: violet

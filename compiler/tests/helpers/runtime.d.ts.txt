@@ -1,0 +1,62 @@
+// Type stub of ./vi/runtime, matching docs/ARCHITECTURE.md section 3.
+// Differences (proposed contract changes): vi.get returns `any`, and Box children may be a
+// function of ctx (per-instance children of repeated parameterised containers), and vi.play.
+import type { ReactNode, ComponentType } from 'react';
+
+export type Attrs = Record<string, unknown>;
+export interface Ctx {
+  self: Ref;
+  parent: Ref | null;
+  index: number;
+  x: number;
+  y: number;
+  z: number;
+}
+export interface Ref {
+  path: string;
+  child(name: string): Ref;
+  readonly children: Ref[];
+  get(attr: string): unknown;
+  set(attrs: Attrs): void;
+}
+export declare const vi: {
+  state<T extends object>(initial: T): T;
+  commit(): void;
+  config<T extends object>(c: T): T;
+  ref(path: string): Ref;
+  byId(id: string | number): Ref;
+  modify(target: Ref | string, attrs: Attrs): void;
+  get(obj: unknown, field: string): any;
+  str(v: unknown): string;
+  rgb(r: number, g: number, b: number, a?: number): string;
+  shade(color: string, level: number): string;
+  add<T>(arr: T[], item: T): void;
+  remove<T>(arr: T[], item: T): void;
+  indexOf<T>(arr: T[], item: T): number;
+  length(v: unknown): number;
+  range(a: number, b: number): number[];
+  random(min: number, max: number): number;
+  wait(seconds: number): Promise<void>;
+  every(seconds: number, action: () => unknown): number;
+  stop(timer: unknown): void;
+  stopTimers(): void;
+  visit(url: string): void;
+  play(url: string): void;
+  goTo(screen: string): void;
+  goBack(): void;
+  screen(name: string): boolean;
+  print(...values: unknown[]): void;
+};
+export declare function Box(props: {
+  name: string;
+  attrs: (ctx: Ctx) => Attrs;
+  children?: ReactNode | ((ctx: Ctx) => ReactNode);
+}): JSX.Element | null;
+export declare function Row(props: { children?: ReactNode }): JSX.Element;
+export declare function ViApp(props: {
+  main: ComponentType;
+  screens: Record<string, ComponentType>;
+  config?: object;
+  start?: () => unknown;
+}): JSX.Element;
+export declare function ViConsole(props: { run: () => unknown; config?: object }): JSX.Element;

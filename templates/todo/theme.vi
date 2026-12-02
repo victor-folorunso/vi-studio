@@ -1,0 +1,8 @@
+<# The app's colours, in one place. Change one here and every screen follows. #>
+violet = rgb(109, 74, 255)
+violet_soft = rgb(237, 233, 255)
+ink = rgb(28, 25, 46)
+muted = rgb(124, 120, 145)
+faint = rgb(190, 186, 206)
+page = rgb(247, 246, 252)
+track = rgb(230, 227, 243)

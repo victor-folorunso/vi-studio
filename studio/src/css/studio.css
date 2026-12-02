@@ -1,0 +1,273 @@
+/* ══════════════════════════════════════════════════════════════
+   VI STUDIO: shared chrome
+   Based on wibro.css (chrome bar, traffic lights, stone buttons,
+   collapsible panel + icon rail). Accent = AI violet; electric blue
+   for the live preview.
+══════════════════════════════════════════════════════════════ */
+
+:root {
+  --chrome-h: 38px;
+  --panel-head-h: 32px;
+  --rail-w: 44px;
+  --code-bg: var(--bg-1);
+  /* Native controls (dropdown lists, scrollbars, date pickers) follow the theme. */
+  color-scheme: dark;
+}
+:root[data-theme='light'] { color-scheme: light; }
+
+/* Dropdown lists are drawn by the OS: give their options explicit theme colours. */
+select option, select optgroup { background-color: var(--bg-2); color: var(--text); }
+select option:checked { background-color: var(--ai-deep, #4c1d95); color: #fff; }
+select option:disabled { color: var(--text-3); }
+
+/* ── App shell ── */
+.studio {
+  display: flex; flex-direction: column; height: 100vh;
+  background: var(--bg-0); color: var(--text);
+  font-family: var(--font); font-size: 13px; overflow: hidden;
+}
+.studio-body { flex: 1; display: flex; min-height: 0; overflow: hidden; }
+.center { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.center-top { flex: 1; display: flex; min-height: 0; }
+
+/* ── Traffic lights ── */
+.tl-lights { display: flex; gap: 7px; flex-shrink: 0; position: relative; z-index: 1; }
+.tl {
+  width: 12px; height: 12px; border-radius: 50%;
+  transition: opacity .15s, box-shadow .15s; flex-shrink: 0;
+  border: none; padding: 0; position: relative;
+}
+.tl:hover { opacity: .85; }
+.tl.c { background: #ff5f57; }
+.tl.m { background: #febc2e; }
+.tl.x { background: #28c840; }
+.tl.c:hover { box-shadow: 0 0 10px rgba(255,95,87,0.6); }
+.tl.m:hover { box-shadow: 0 0 10px rgba(254,188,46,0.6); }
+.tl.x:hover { box-shadow: 0 0 10px rgba(40,200,64,0.6); }
+
+.wordmark {
+  font-size: 10px; color: var(--text-2); letter-spacing: 0.25em;
+  font-family: var(--mono); font-weight: 500; flex-shrink: 0;
+  padding-right: 4px; opacity: 0.55; position: relative; z-index: 1;
+  text-transform: lowercase; user-select: none;
+}
+
+/* ── Stone icon button (.nb), 26px ── */
+.nb {
+  width: 26px; height: 26px; border-radius: var(--r-sm); border: none;
+  color: var(--text-2); font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; user-select: none; position: relative; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,0.045) 0%, rgba(0,0,0,0.15) 100%);
+  box-shadow: var(--raise);
+  transition: color .12s, background .12s, box-shadow .12s, transform .1s var(--ease-out-back);
+}
+.nb::after {
+  content: ''; position: absolute; top: 0; left: -60%;
+  width: 30%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.09), transparent);
+  transform: skewX(-15deg); opacity: 0;
+}
+.nb:hover:not(:disabled) {
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(0,0,0,0.06) 100%);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.1) inset, 0 3px 8px rgba(0,0,0,0.65);
+}
+.nb:hover:not(:disabled)::after { opacity: 1; animation: shimmer 0.55s var(--ease-out-expo) forwards; }
+.nb:active:not(:disabled) { box-shadow: var(--press); transform: translateY(1px); }
+.nb:disabled { opacity: .35; }
+.nb.on { color: var(--ai-bright); background: linear-gradient(180deg, var(--ai-glow-sm) 0%, rgba(168,85,247,0.03) 100%); }
+.nb.sm { width: 22px; height: 22px; font-size: 13px; }
+
+/* Flat icon button for dense rows */
+.ib {
+  width: 22px; height: 22px; border-radius: 5px; background: transparent; border: none;
+  color: var(--text-3); font-size: 13px; flex-shrink: 0;
+  transition: all .15s; display: inline-flex; align-items: center; justify-content: center;
+}
+.ib:hover { background: var(--ai-glow-sm); color: var(--ai-bright); }
+.ib.danger:hover { background: var(--red-glow); color: #ff8aa3; }
+
+/* Text button with stone depth */
+.btn {
+  height: 28px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid rgba(255,255,255,0.05);
+  display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500;
+  color: var(--text); white-space: nowrap;
+  background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0.15) 100%);
+  box-shadow: var(--raise);
+  transition: background .15s, border-color .15s, box-shadow .15s, transform .12s var(--ease-out-back);
+}
+.btn:hover:not(:disabled) { border-color: var(--ai-edge); background: linear-gradient(180deg, var(--ai-glow-sm) 0%, rgba(168,85,247,0.03) 100%); }
+.btn:active:not(:disabled) { box-shadow: var(--press); transform: translateY(1px); }
+.btn:disabled { opacity: .4; }
+.btn i { font-size: 15px; }
+.btn.primary {
+  border-color: transparent; color: #fff;
+  background: linear-gradient(150deg, var(--ai-bright) 0%, var(--ai) 55%, var(--ai-mid) 100%);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.2) inset, 0 -1px 0 rgba(0,0,0,0.3) inset, 0 3px 10px var(--ai-glow);
+}
+.btn.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,0.25) inset, 0 4px 14px rgba(168,85,247,0.55); }
+.btn.lg { height: 36px; padding: 0 16px; font-size: 13px; border-radius: var(--r-lg); }
+
+/* ── Panels ── */
+.panel {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  background: var(--bg-1); background-image: var(--noise);
+}
+.panel-head {
+  height: var(--panel-head-h); flex-shrink: 0;
+  display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-label {
+  font-size: 10px; font-weight: 600; color: var(--text-2);
+  letter-spacing: 0.1em; font-family: var(--mono);
+  flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase;
+}
+.dot {
+  width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--text-3);
+}
+.dot.green  { background: var(--green);  box-shadow: 0 0 6px var(--green-glow); animation: breathe 2.5s ease-in-out infinite; }
+.dot.yellow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow-glow); animation: breathe 1.2s ease-in-out infinite; }
+.dot.red    { background: var(--red);    box-shadow: 0 0 6px var(--red-glow); }
+
+/* Rail: icon column shown when a panel is collapsed */
+.rail { display: flex; flex-direction: column; align-items: center; padding: 8px 0; gap: 4px; flex: 1; width: var(--rail-w); }
+.rb {
+  width: 30px; height: 30px; border-radius: 7px; border: none;
+  color: var(--text-3); font-size: 15px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,0.035) 0%, rgba(0,0,0,0.15) 100%);
+  box-shadow: var(--raise);
+  transition: color .12s, background .12s, box-shadow .12s, transform .1s var(--ease-out-back);
+}
+.rb::after {
+  content: ''; position: absolute; top: 0; left: -60%;
+  width: 30%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.07), transparent);
+  transform: skewX(-15deg); opacity: 0;
+}
+.rb:hover {
+  color: var(--ai-bright);
+  background: linear-gradient(180deg, var(--ai-glow-sm) 0%, rgba(168,85,247,0.03) 100%);
+  box-shadow: 0 0 10px var(--ai-glow-sm), 0 1px 0 rgba(255,255,255,0.09) inset, 0 3px 8px rgba(0,0,0,0.65);
+}
+.rb:hover::after { opacity: 1; animation: shimmer 0.55s var(--ease-out-expo) forwards; }
+.rb:active { box-shadow: var(--press); transform: translateY(1px); }
+.rdiv { width: 22px; height: 1px; background: var(--line); margin: 2px 0; flex-shrink: 0; }
+
+/* ── Tabs (editor + console) ── */
+.tabbar {
+  display: flex; align-items: flex-end; gap: 1px; flex: 1; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; height: 100%; padding-top: 4px;
+  scrollbar-width: none;
+}
+.tabbar::-webkit-scrollbar { display: none; }
+.tab {
+  height: 28px; padding: 0 9px; display: flex; align-items: center; gap: 6px;
+  border-radius: 6px 6px 0 0; font-size: 11.5px;
+  color: var(--text-3); border: 1px solid transparent; border-bottom: none;
+  transition: background .15s, color .15s, border-color .15s;
+  max-width: 200px; min-width: 80px; position: relative; top: 1px;
+  user-select: none; flex-shrink: 0; background: none;
+}
+.tab.active { background: var(--code-bg); color: var(--text); border-color: var(--line-2); }
+.tab:not(.active):hover { background: rgba(255,255,255,0.02); color: var(--text-2); }
+.tlabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; text-align: left; }
+.tclose {
+  opacity: 0; font-size: 11px; color: var(--text-3);
+  display: flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 3px; flex-shrink: 0;
+  transition: all .15s; border: none; background: none;
+}
+.tclose:hover { background: var(--bg-4); color: var(--text); }
+.tab:hover .tclose, .tab.active .tclose { opacity: 1; }
+.tab .dirty { width: 7px; height: 7px; border-radius: 50%; background: var(--ai-bright); flex-shrink: 0; }
+.tab:hover .dirty { display: none; }
+.tab:not(:hover) .dirty + .tclose { display: none; }
+
+/* ── Inputs ── */
+.field {
+  height: 30px; width: 100%; border-radius: var(--r-md); padding: 0 10px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(255,255,255,0.01) 100%);
+  border: 1px solid rgba(255,255,255,0.07); color: var(--text); font-size: 12.5px;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 2px 6px rgba(0,0,0,0.55) inset;
+  outline: none; caret-color: var(--ai);
+  transition: border-color .2s, box-shadow .2s;
+}
+.field:focus { border-color: var(--ai-edge); box-shadow: 0 0 0 2px var(--ai-glow-sm), 0 2px 6px rgba(0,0,0,0.55) inset; }
+select.field { padding-right: 24px; }
+
+/* ── Spinner ── */
+.spinner {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid var(--ai-glow-sm); border-top-color: var(--ai);
+  animation: spin-fast 0.8s linear infinite;
+}
+.spinner.blue { border-color: var(--blue-glow-sm); border-top-color: var(--blue-bright); }
+.spinner.sm { width: 14px; height: 14px; border-width: 2px; }
+
+/* ── Empty states ── */
+.empty {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 24px; text-align: center; color: var(--text-3); font-size: 12px;
+}
+.empty i.big { font-size: 34px; color: var(--text-4); }
+.empty h3 { font-size: 14px; color: var(--text-2); font-family: var(--font); font-weight: 600; }
+.empty p { max-width: 300px; line-height: 1.6; }
+
+kbd {
+  font-family: var(--mono); font-size: 10px; padding: 1px 5px; border-radius: 4px;
+  background: var(--bg-3); border: 1px solid var(--line-2); color: var(--text-2);
+}
+code { font-family: var(--mono); font-size: 0.92em; color: var(--blue-flash); }
+
+/* ── Light theme: flat surfaces ──
+   The stone-depth shadows are built for dark backgrounds (where they read as subtle depth).
+   On light backgrounds they turn into grey smudges, so light mode drops them: flat fills, hairline borders. */
+:root[data-theme='light'] {
+  --raise: none;
+  --press: none;
+  --raise-blue: none;
+  --raise-blue-hot: none;
+  --raise-ai: none;
+}
+:root[data-theme='light'] .nb,
+:root[data-theme='light'] .rb {
+  background: transparent; box-shadow: none; border: 1px solid transparent;
+}
+:root[data-theme='light'] .nb:hover:not(:disabled),
+:root[data-theme='light'] .rb:hover {
+  background: var(--bg-3); box-shadow: none; border-color: var(--line-2); color: var(--text);
+}
+:root[data-theme='light'] .nb.on,
+:root[data-theme='light'] .rb.on,
+:root[data-theme='light'] .rb.active { background: var(--ai-glow-sm); border-color: transparent; box-shadow: none; }
+:root[data-theme='light'] .nb::after,
+:root[data-theme='light'] .rb::after { display: none; }
+:root[data-theme='light'] .nb:active:not(:disabled),
+:root[data-theme='light'] .rb:active { box-shadow: none; transform: none; background: var(--bg-4); }
+:root[data-theme='light'] .btn { background: var(--bg-1); border: 1px solid var(--line-2); box-shadow: none; }
+:root[data-theme='light'] .btn:hover:not(:disabled) { background: var(--bg-3); }
+:root[data-theme='light'] .btn:active:not(:disabled) { box-shadow: none; transform: none; }
+:root[data-theme='light'] .btn.primary,
+:root[data-theme='light'] .btn.primary:hover:not(:disabled) { box-shadow: none; border-color: transparent; transform: none; }
+:root[data-theme='light'] .field { background: #fff; border: 1px solid var(--line-2); box-shadow: none; }
+:root[data-theme='light'] .field:focus { box-shadow: 0 0 0 2px var(--ai-glow-sm); }
+:root[data-theme='light'] .command-centre { background: var(--bg-2) !important; border: 1px solid var(--line-2) !important; box-shadow: none !important; }
+/* Popups keep a soft lift in light mode instead of a black halo. */
+:root[data-theme='light'] .mdrop,
+:root[data-theme='light'] .ctx,
+:root[data-theme='light'] .palette { box-shadow: 0 8px 28px rgba(20, 24, 60, 0.14), 0 0 0 1px var(--line-2); }
+
+/* Vi's own mark for .vi files: the V with the container stack cut out. Tinted by `color` like any Tabler icon. */
+.ti.ti-vi-file::before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 10 112 102'%3E%3Cdefs%3E%3Cmask id='h'%3E%3Crect x='0' y='0' width='120' height='120' fill='%23fff'/%3E%3Crect x='32' y='30' width='56' height='12' rx='6'/%3E%3Crect x='44' y='50' width='32' height='12' rx='6'/%3E%3Crect x='53' y='70' width='14' height='11' rx='5.5'/%3E%3C/mask%3E%3C/defs%3E%3Cpolygon points='14,20 106,20 60,102' stroke='%23000' stroke-width='10' stroke-linejoin='round' mask='url(%23h)'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 10 112 102'%3E%3Cdefs%3E%3Cmask id='h'%3E%3Crect x='0' y='0' width='120' height='120' fill='%23fff'/%3E%3Crect x='32' y='30' width='56' height='12' rx='6'/%3E%3Crect x='44' y='50' width='32' height='12' rx='6'/%3E%3Crect x='53' y='70' width='14' height='11' rx='5.5'/%3E%3C/mask%3E%3C/defs%3E%3Cpolygon points='14,20 106,20 60,102' stroke='%23000' stroke-width='10' stroke-linejoin='round' mask='url(%23h)'/%3E%3C/svg%3E") center / contain no-repeat;
+}

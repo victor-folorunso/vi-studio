@@ -1,0 +1,86 @@
+from theme.vi import *
+from world.vi import state, score, best
+
+<# The score at the top while you play #>
+score_display:
+  width: 40
+  position: [50, 9]
+  align_children: center
+  visibility: state == "playing"
+  text_content: "{score}"
+  text_font: bold
+  text_font_size: 48
+  text_color: white
+
+<# Before the first tap #>
+ready_card:
+  width: 80
+  position: [50, 25]
+  color: panel
+  shape: sqircle
+  self_padding_top: 28
+  self_padding_bottom: 28
+  children_padding: 8
+  align_children: center
+  visibility: state == "ready"
+  children: [game_title, game_tagline, tap_hint, best_line]
+
+  game_title:
+    text_content: "Comet Glide"
+    text_font: bold
+    text_font_size: 34
+    text_color: white
+
+  game_tagline:
+    text_content: "Weave through the gates of light"
+    text_font_size: 15
+    text_color: text_soft
+
+  tap_hint:
+    margin: [16, 0, 0, 0]
+    text_content: "Tap to fly"
+    text_font: bold
+    text_font_size: 18
+    text_color: comet_core
+
+  best_line:
+    text_content: "Best: {best}"
+    text_font_size: 14
+    text_color: text_soft
+
+<# After a crash #>
+over_card:
+  width: 80
+  position: [50, 25]
+  color: panel
+  shape: sqircle
+  self_padding_top: 28
+  self_padding_bottom: 28
+  children_padding: 6
+  align_children: center
+  visibility: state == "over"
+  children: [over_title, over_score, over_best, over_hint]
+
+  over_title:
+    text_content: "Comet down!"
+    text_font: bold
+    text_font_size: 28
+    text_color: white
+
+  over_score:
+    text_content: "{score}"
+    text_font: bold
+    text_font_size: 64
+    text_color: comet_core
+
+  over_best:
+    text_content: "New best!" if (score == best and score > 0) else "Best: {best}"
+    text_font: semibold
+    text_font_size: 16
+    text_color: text_soft
+
+  over_hint:
+    margin: [14, 0, 0, 0]
+    text_content: "Tap to try again"
+    text_font_size: 15
+    text_color: text_soft

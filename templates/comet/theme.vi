@@ -1,0 +1,12 @@
+<# Night-sky colours. rgb() takes a 4th value for see-through colours (0 to 1). #>
+sky = rgb(14, 16, 38)
+star_light = rgb(255, 255, 255, 0.55)
+gate_glow = rgb(124, 92, 255, 0.28)
+gate_core = rgb(176, 150, 255)
+comet_core = rgb(255, 221, 120)
+comet_glow = rgb(255, 190, 80, 0.25)
+tail_1 = rgb(255, 190, 80, 0.55)
+tail_2 = rgb(255, 160, 80, 0.35)
+tail_3 = rgb(255, 130, 80, 0.18)
+text_soft = rgb(255, 255, 255, 0.65)
+panel = rgb(32, 34, 70, 0.92)

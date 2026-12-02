@@ -1,0 +1,10 @@
+/* ══════════════════════════════════════════════════════════════
+   FONTS: bundled locally (offline desktop app; no Google Fonts CDN).
+   Imported from @fontsource packages in +layout.svelte.
+══════════════════════════════════════════════════════════════ */
+
+@property --border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
