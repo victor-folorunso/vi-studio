@@ -8,6 +8,8 @@
   import { preview } from '$lib/stores/preview.svelte';
   import { containerAt, headerLine } from '$lib/editor/containers';
   import { acceptOnEnter, applyTabRule, askAcceptKeyOnce } from '$lib/editor/accept-keys';
+  import { editorFontSize } from '$lib/editor/fontSize';
+  import { isWeb } from '$lib/tauri';
 
   let { groupId, path }: { groupId: number; path: string } = $props();
   let host: HTMLDivElement;
@@ -19,7 +21,7 @@
 
   function options(): monaco.editor.IEditorOptions & monaco.editor.IGlobalEditorOptions {
     return {
-      fontSize: settings.get<number>('editor.fontSize'),
+      fontSize: editorFontSize(settings.get<number>('editor.fontSize')),
       fontFamily: settings.get<string>('editor.fontFamily'),
       tabSize: settings.get<number>('editor.tabSize'),
       wordWrap: settings.get<'on' | 'off'>('editor.wordWrap'),
@@ -73,7 +75,8 @@
       renderLineHighlight: 'all',
       quickSuggestions: { other: true, comments: false, strings: false },
       inlayHints: { enabled: 'off' },
-      mouseWheelZoom: true,
+      // On the web, Ctrl+wheel (and a trackpad pinch) zooms the page, as in any site.
+      mouseWheelZoom: !isWeb,
       folding: true,
       showFoldingControls: 'mouseover',
       autoClosingBrackets: 'languageDefined',

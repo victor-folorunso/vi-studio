@@ -41,12 +41,13 @@
     mq.addEventListener('change', set);
     return () => mq.removeEventListener('change', set);
   });
-  // Opening a file (or a lesson) from the Files view shows it.
+  // Opening a file or a lesson from the Files view shows it.
   let lastActive: string | null = null;
   $effect(() => {
-    const p = editor.activePath;
-    if (p && p !== lastActive && layout.mobile && layout.mobileView === 'files') layout.mobileView = 'code';
-    lastActive = p;
+    const t = editor.activeTab;
+    const key = t ? `${t.id}:${t.path ?? ''}:${t.lessonId ?? ''}` : null;
+    if (key && key !== lastActive && layout.mobile && layout.mobileView === 'files') layout.mobileView = 'code';
+    lastActive = key;
   });
   let lastPointer = { x: 0, y: 0 };
 

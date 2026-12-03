@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { editorFontSize } from '$lib/editor/fontSize';
   /** Read-only side-by-side diff for a Source Control change (HEAD / index / working copy). */
   import { onMount } from 'svelte';
   import { monaco, languageFor } from '$lib/editor/monaco';
@@ -48,7 +49,7 @@
       automaticLayout: true,
       renderSideBySide: true,
       useInlineViewWhenSpaceIsLimited: true,
-      fontSize: settings.get<number>('editor.fontSize'),
+      fontSize: editorFontSize(settings.get<number>('editor.fontSize')),
       fontFamily: settings.get<string>('editor.fontFamily'),
       minimap: { enabled: false },
       scrollBeyondLastLine: false,
@@ -74,7 +75,7 @@
 
   $effect(() => {
     const theme = settings.theme === 'light' ? 'vi-light' : 'vi-dark';
-    const fontSize = settings.get<number>('editor.fontSize');
+    const fontSize = editorFontSize(settings.get<number>('editor.fontSize'));
     if (!de) return;
     de.updateOptions({ fontSize, renderSideBySide: !inline });
     monaco.editor.setTheme(theme);

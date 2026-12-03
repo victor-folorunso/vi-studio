@@ -107,7 +107,7 @@
 <style>
   .scrim { position: fixed; inset: 0; z-index: 900; background: rgba(2, 2, 10, 0.6); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
   .dlg {
-    width: min(520px, 92vw); padding: 18px; border-radius: var(--r-lg); display: flex; flex-direction: column; gap: 6px;
+    width: min(520px, 92vw); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 18px; border-radius: var(--r-lg); display: flex; flex-direction: column; gap: 6px;
     background: linear-gradient(160deg, var(--bg-3), var(--bg-2)); border: 1px solid var(--line-2); box-shadow: 0 24px 70px rgba(0,0,0,0.75);
     animation: reveal-scale .18s var(--ease-out-expo);
   }
