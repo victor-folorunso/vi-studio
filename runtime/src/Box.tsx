@@ -671,7 +671,9 @@ function Instance({ name, base, full, parent, pos, repeated, frame: frameIn, att
     const SV = motion.animated ? AScroll : ScrollView;
     return (
       <SV {...tag} {...a11y} ref={setNode as never} horizontal={a.arrange !== undefined && L.row} onLayout={onLayout} style={L.style as never}
-        contentContainerStyle={[L.inner, { flexGrow: 1 }] as never} {...swipe}>
+        contentContainerStyle={[L.inner, { flexGrow: 1 }] as never}
+        // no scroll bars: on the web a desktop browser would draw its own, which take up room
+        showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} {...swipe}>
         {content}
       </SV>
     );
