@@ -1,6 +1,6 @@
 # Changes since the last installer build
 
-The last build was `Vi Studio_0.3.0_x64-setup.exe` (5.20 MiB, 3 Dec 2026; also an .msi), released as v0.3.0. It includes everything up to that day: the website's phone layout, Trip Buddy, Go to Definition across files, containers inside containers seeing the outer values, 160 icons with `_filled` versions, Inspect's coloured spaces, the polished examples and the examples gallery on the welcome page.
+The last build was `Vi Studio_0.3.1_x64-setup.exe` (5.5 MiB, 3 Dec 2026; also an .msi), released as v0.3.1. It includes everything up to that day, the contributor files and the GitHub link on the welcome page among them: the website's phone layout, Trip Buddy, Go to Definition across files, containers inside containers seeing the outer values, 160 icons with `_filled` versions, Inspect's coloured spaces, the polished examples and the examples gallery on the welcome page.
 
 Not built yet:
 
