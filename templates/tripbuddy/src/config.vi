@@ -1,0 +1,21 @@
+<# App settings: name, version, launcher icon, splash screen and screen sizes.
+   Every file in src/ can see them, so nothing needs importing.
+   languages:  every text written as { english: …, yoruba: …, french: … }
+   products:   what the store sells (buy(pro) needs a phone build; the preview pretends it was paid)
+   Before your first store build, add a store id that never changes again:
+     id: com.yourname.myapp #>
+config:
+  name: "{{app_name}}"
+  version: "1.0.0"
+  icon: @icon.png
+  text_size: follow_phone
+  languages: english, yoruba, french
+  products: pro
+  splash:
+    color: rgb(14, 116, 144)
+    logo: @splash.png
+    time: 1 second
+  screens:
+    mobile: 0 to 600
+    tablet: 600 to 1200
+    desktop: 1200 to max

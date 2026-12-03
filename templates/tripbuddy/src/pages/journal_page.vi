@@ -1,0 +1,126 @@
+<# The fourth tab: a travel journal of notes and photos, kept on the phone. #>
+saved entries = [
+  { note: "Booked Lisbon! Five nights by the river.", photo: empty, day: "Dec 3, 2026" }
+]
+new_photo = empty
+
+snap_photo():
+  new_photo = take_photo()
+
+pick_photo():
+  new_photo = choose_photo()
+
+save_entry():
+  words = journal_form.note_box.text.tidy
+  if (words == "" and new_photo == empty):
+    return
+  entries.add({ note: words, photo: new_photo, day: now().date })
+  journal_form.note_box.text = ""
+  new_photo = empty
+  close_keyboard()
+  vibrate()
+
+journal_page:
+  size: max, max
+  arrange: scroll
+  space_inside: top 8, left right 20, bottom 24
+  space_between: 14
+  children:
+    journal_title
+    journal_form
+    entry_card(entries)
+
+journal_title:
+  text: { english: "Journal", yoruba: "Ìwé ìrántí", french: "Journal" }
+  text_style: 28, bold, ink
+
+journal_form:
+  size: max, auto
+  color: card
+  shape: rounded
+  space_inside: 14
+  space_between: 10
+  children:
+    note_box:
+      input: "What happened today?"
+      expects: long_text
+      limit: 280
+      size: max, auto
+    preview_photo:
+      visible: new_photo != empty
+      size: max, 30
+      image: new_photo, fill
+      shape: rounded
+    form_buttons:
+      size: max, auto
+      arrange: row, spread
+      children:
+        photo_buttons:
+          arrange: row
+          space_between: 16
+          children:
+            camera_button:
+              icon: camera
+              space_inside: 10
+              text_style: 26, accent
+              spoken: "Take a photo"
+              on_tap: snap_photo()
+            gallery_button:
+              icon: image
+              space_inside: 10
+              text_style: 26, accent
+              spoken: "Choose a photo"
+              on_tap: pick_photo()
+        letters_left:
+          text: "{280 - journal_form.note_box.text.count}"
+          text_style: 12, muted
+        post_button:
+          button: { english: "Save", yoruba: "Fi pamọ́", french: "Garder" }
+          color: accent
+          space_inside: 12, left right 18
+          text_style: 15, bold, on_accent
+          shape: rounded
+          on_tap: save_entry()
+
+entry_card(items):
+  repeat: e in items
+  size: max, auto
+  color: card
+  shape: rounded
+  space_inside: 14
+  space_between: 8
+  on_swipe:
+    left: items.remove(e)
+  children:
+    entry_photo(e)
+    entry_note(e)
+    entry_foot(e)
+
+entry_photo(e):
+  visible: e.photo != empty
+  size: max, 35
+  image: e.photo, fill
+  shape: rounded
+  spoken: "Photo"
+
+entry_note(e):
+  text: e.note
+  text_style: 15, ink
+
+entry_foot(e):
+  size: max, auto
+  arrange: row, spread
+  children:
+    entry_day(e)
+    entry_share(e)
+
+entry_day(e):
+  text: e.day
+  text_style: 12, muted
+
+entry_share(e):
+  icon: share
+  space_inside: 12
+  text_style: 20, muted
+  spoken: "Share this entry"
+  on_tap: share(e.photo if (e.photo != empty) else e.note)

@@ -1,0 +1,123 @@
+<# The trips and everything that changes them. No screens here.
+   saved keeps the list on the phone between visits. A date is kept as
+   year, month and day, and turned into a date with date(…) when it's needed. #>
+saved trips = [
+  {
+    city: "Lisbon", country: "Portugal", lat: 38.72, lon: -9.14,
+    year: 2027, month: 4, day: 18, nights: 5,
+    packing: [{ item: "Passport", done: true }, { item: "Sunscreen", done: false }, { item: "Walking shoes", done: false }],
+    plan: ["Tram 28 to Alfama", "Pastéis de nata in Belém", "Sunset at Miradouro da Graça"]
+  },
+  {
+    city: "Accra", country: "Ghana", lat: 5.60, lon: -0.19,
+    year: 2027, month: 8, day: 2, nights: 7,
+    packing: [{ item: "Passport", done: false }, { item: "Light shirts", done: false }],
+    plan: ["Jamestown lighthouse", "Makola market"]
+  },
+  {
+    city: "Kyoto", country: "Japan", lat: 35.01, lon: 135.77,
+    year: 2027, month: 11, day: 20, nights: 10,
+    packing: [{ item: "Rail pass", done: false }, { item: "Warm jacket", done: false }],
+    plan: ["Fushimi Inari at dawn", "Arashiyama bamboo grove"]
+  }
+]
+
+<# The trip open on the trip screen, and its live weather #>
+weather = empty
+
+trip_date(t):
+  return date(t.year, t.month, t.day)
+
+days_to_go(t):
+  return time_until(trip_date(t)).days
+
+<# "in 12 days", "tomorrow", "now", in the chosen language #>
+countdown(t):
+  left = days_to_go(t)
+  if (left > 1):
+    return { english: "in {left} days", yoruba: "ní ọjọ́ {left}", french: "dans {left} jours" }
+  if (left == 1):
+    return { english: "tomorrow", yoruba: "lọ́la", french: "demain" }
+  if (left > 0 - t.nights):
+    return { english: "on the trip now", yoruba: "ìrìn àjò ń lọ", french: "en voyage" }
+  return { english: "done", yoruba: "ó ti parí", french: "terminé" }
+
+trip_dates(t):
+  start = trip_date(t)
+  finish = start + t.nights days
+  return "{start.weekday} {start.date} to {finish.date}"
+
+packed_count(t):
+  n = 0
+  for p in t.packing:
+    if (p.done):
+      n = n + 1
+  return n
+
+<# How much is packed, from 0 to 100 #>
+packed(t):
+  if (t.packing.count == 0):
+    return 0
+  return packed_count(t) * 100 / t.packing.count
+
+toggle_item(p):
+  p.done = not p.done
+  vibrate()
+
+add_item(t, text):
+  if (text.tidy != ""):
+    t.packing.add({ item: text.tidy, done: false })
+
+add_step(t, text):
+  if (text.tidy != ""):
+    t.plan.add(text.tidy)
+
+delete_trip(t):
+  trips.remove(t)
+  announce("{t.city} deleted")
+
+<# The next trip that hasn't started: the one the Trips page shows on top #>
+next_trip():
+  best_trip = empty
+  for t in trips:
+    if (days_to_go(t) >= 0):
+      if (best_trip == empty or days_to_go(t) < days_to_go(best_trip)):
+        best_trip = t
+  return best_trip
+
+<# Live weather from Open-Meteo (no key needed). load() waits for the answer
+   and gives back empty when there's no internet. #>
+get_weather(t):
+  weather = empty
+  weather = load("https://api.open-meteo.com/v1/forecast?latitude={t.lat}&longitude={t.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto", 10 seconds)
+
+<# What the weather code means (WMO codes) #>
+sky_words(code):
+  if (code == 0):
+    return "☀️ Clear"
+  if (code <= 3):
+    return "⛅ Partly cloudy"
+  if (code <= 48):
+    return "🌫️ Fog"
+  if (code <= 67):
+    return "🌧️ Rain"
+  if (code <= 77):
+    return "❄️ Snow"
+  if (code <= 82):
+    return "🌦️ Showers"
+  return "⛈️ Storms"
+
+weather_line():
+  if (weather == empty):
+    return "Asking the sky…"
+  return "{sky_words(weather.current.weather_code)}  {weather.current.temperature_2m.round}°C"
+
+high_low():
+  if (weather == empty):
+    return ""
+  return "High {weather.daily.temperature_2m_max[0].round}° · Low {weather.daily.temperature_2m_min[0].round}°"
+
+<# Everything about a trip as text, for share() and copy() #>
+trip_text(t):
+  steps = t.plan.join(", ")
+  return "{t.city}, {t.country}: {trip_dates(t)}. Plan: {steps}"

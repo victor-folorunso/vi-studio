@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scanJsExports } from '../../src/link';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const RUNTIME = readFileSync(join(here, 'runtime.d.ts.txt'), 'utf8');
@@ -49,9 +50,23 @@ const options: ts.CompilerOptions = {
   skipLibCheck: true,
 };
 
-/** Semantic + syntactic errors of the generated file, formatted as `line:col message`. */
-export function typecheckApp(code: string): string[] {
+/**
+ * Semantic + syntactic errors of the generated file, formatted as `line:col message`.
+ * `jsFiles` are the project's .js / .ts / .tsx files (path → text): App.tsx imports them, and each is
+ * stood in for by a declaration of its exports (their own code isn't checked here).
+ */
+export function typecheckApp(code: string, jsFiles: Record<string, string> = {}): string[] {
   const files: Record<string, string> = { ...virtual, [`${ROOT}/App.tsx`]: code };
+  const known: Record<string, string> = {
+    react: `${ROOT}/node_modules/react/index.d.ts`,
+    './vi/runtime': `${ROOT}/vi/runtime.d.ts`,
+  };
+  for (const [path, text] of Object.entries(jsFiles)) {
+    const mod = './' + path.replace(/\.(jsx?|tsx?)$/i, '');
+    const dts = `${ROOT}/${mod.slice(2)}.d.ts`;
+    files[dts] = scanJsExports(text, path).map((e) => `export declare const ${e.name}: any;`).join('\n') + '\nexport {};\n';
+    known[mod] = dts;
+  }
   const host = ts.createCompilerHost(options);
   const norm = (f: string) => f.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '');
   const origGet = host.getSourceFile.bind(host);
@@ -65,10 +80,6 @@ export function typecheckApp(code: string): string[] {
   const origRead = host.readFile.bind(host);
   host.readFile = (f) => files[norm(f)] ?? origRead(f);
   host.getCurrentDirectory = () => ROOT;
-  const known: Record<string, string> = {
-    react: `${ROOT}/node_modules/react/index.d.ts`,
-    './vi/runtime': `${ROOT}/vi/runtime.d.ts`,
-  };
   host.resolveModuleNames = (names) =>
     names.map((n) => (known[n] ? { resolvedFileName: known[n]!, extension: ts.Extension.Dts } : undefined));
 

@@ -11,7 +11,20 @@ export const FINGERTIP = 44;
 export function checkTapArea(a: Attrs, name: string, base: string, w: number, h: number): void {
   const tappable = a.on_click !== undefined || a.on_long_press !== undefined || a.type === 'button';
   if (!tappable || w <= 0 || h <= 0 || a.move !== undefined) return;
-  if (w >= FINGERTIP && h >= FINGERTIP) return;
-  warnOnce(`tap:${base}`,
-    `'${name}' is ${Math.round(w)} × ${Math.round(h)} points, smaller than a fingertip (${FINGERTIP} × ${FINGERTIP}): make it bigger or give it space_inside so it is easy to tap`);
+  // The first layouts can be passing ones (an icon font still loading, a page sliding in): judge the
+  // size it settles at, a moment later.
+  const known = settling.get(base);
+  settling.set(base, { name, w, h });
+  if (known) return;
+  setTimeout(() => {
+    const last = settling.get(base)!;
+    settling.delete(base);
+    if (last.w >= FINGERTIP && last.h >= FINGERTIP) return;
+    warnOnce(`tap:${base}`,
+      `'${last.name}' is ${Math.round(last.w)} × ${Math.round(last.h)} points, smaller than a fingertip (${FINGERTIP} × ${FINGERTIP}): make it bigger or give it space_inside so it is easy to tap`);
+  }, SETTLE_MS);
 }
+
+/** How long a size has to settle before it is judged. */
+export const SETTLE_MS = 1500;
+const settling = new Map<string, { name: string; w: number; h: number }>();

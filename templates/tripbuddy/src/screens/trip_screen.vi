@@ -1,0 +1,201 @@
+<# One trip on its own screen: live weather, the packing list and the plan.
+   The ☰ button opens a small menu right under it (place: below).
+   The trip being shown is kept in shown_trip, so every piece of the screen can see it. #>
+shown_trip = empty
+
+open_trip(t):
+  shown_trip = t
+  go_to(trip_screen, slide)
+  get_weather(t)
+
+trip_action(what):
+  t = shown_trip
+  trip_menu.visible = false
+  if (what == "share"):
+    share(trip_text(t))
+  else if (what == "copy"):
+    copy(trip_text(t))
+    announce("Copied")
+  else if (what == "map"):
+    open_map("{t.city}, {t.country}")
+  else if (what == "remind"):
+    notify("Time to pack for {t.city}!", 1 hour)
+    announce("Reminder set for an hour from now")
+  else if (what == "delete"):
+    delete_trip(t)
+    go_back()
+
+trip_screen:
+  color: page
+  on_back:
+    if (trip_menu.visible):
+      trip_menu.visible = false
+    else:
+      go_back()
+  children:
+    trip_bar
+    trip_body
+    trip_menu
+
+trip_bar:
+  size: max, auto
+  arrange: row, spread
+  space_inside: 12, left right 16
+  children:
+    back_button:
+      icon: arrow_back
+      space_inside: 10
+      text_style: 26, ink
+      spoken: "Back"
+      on_tap: go_back()
+    bar_title:
+      text: shown_trip.city
+      text_style: 20, bold, ink
+    trip_menu_button
+
+trip_menu_button:
+  icon: menu
+  space_inside: 10
+  text_style: 26, ink
+  spoken: "Trip menu"
+  on_tap: trip_menu.visible = not trip_menu.visible
+
+trip_menu:
+  visible: false
+  layer: top
+  place: below trip_menu_button
+  appear: fade
+  size: 55, auto
+  color: card
+  shape: rounded
+  shadow: true
+  space_inside: 6
+  children:
+    menu_item("📤  Share", "share")
+    menu_item("📋  Copy", "copy")
+    menu_item("🗺️  Open in maps", "map")
+    menu_item("⏰  Remind me", "remind")
+    menu_item("🗑️  Delete trip", "delete")
+
+menu_item(label, what):
+  size: max, auto
+  space_inside: 12
+  text: label
+  text_style: 16, bad if (what == "delete") else ink
+  on_tap: trip_action(what)
+
+trip_body:
+  size: max, max
+  arrange: scroll
+  space_inside: left right 20, bottom 32
+  space_between: 16
+  children:
+    weather_card
+    packing_card
+    plan_card
+
+weather_card:
+  size: max, auto
+  color: accent
+  shape: rounded
+  space_inside: 20
+  space_between: 4
+  children:
+    weather_where:
+      text: "{shown_trip.country} · {trip_dates(shown_trip)}"
+      text_style: 13, on_accent
+    weather_now:
+      text: weather_line()
+      text_style: 26, bold, on_accent
+    weather_range:
+      text: high_low()
+      text_style: 14, on_accent
+    weather_again:
+      icon: refresh
+      space_inside: 12
+      text_style: 22, on_accent
+      spoken: "Check the weather again"
+      on_tap: get_weather(shown_trip)
+
+packing_card:
+  size: max, auto
+  color: card
+  shape: rounded
+  space_inside: 16
+  space_between: 10
+  children:
+    packing_title:
+      text: { english: "Packing · {packed_count(shown_trip)} of {shown_trip.packing.count}", yoruba: "Ẹrù · {packed_count(shown_trip)} nínú {shown_trip.packing.count}", french: "Bagages · {packed_count(shown_trip)} sur {shown_trip.packing.count}" }
+      text_style: 17, bold, ink
+    packing_bar:
+      size: max, auto
+      color: line
+      shape: rounded
+      arrange: row
+      children:
+        packing_fill:
+          size: packed(shown_trip), auto
+          space_inside: 3
+          color: good
+          shape: rounded
+          animate: 0.3 seconds
+    pack_row(shown_trip.packing)
+    pack_input:
+      input: "Add something to pack"
+      limit: 40
+      size: max, auto
+      on_submit:
+        add_item(shown_trip, packing_card.pack_input.text)
+        packing_card.pack_input.text = ""
+
+pack_row(items):
+  repeat: p in items
+  size: max, auto
+  arrange: row
+  space_between: 10
+  on_swipe:
+    left: items.remove(p)
+  children:
+    pack_check(p)
+    pack_name(p)
+
+pack_check(p):
+  icon: check_circle if (p.done) else circle_outline
+  space_inside: 10
+  text_style: 24, good if (p.done) else muted
+  spoken: "Unpack {p.item}" if (p.done) else "Pack {p.item}"
+  on_tap: toggle_item(p)
+
+pack_name(p):
+  size: 80, auto
+  space_inside: top bottom 12
+  text: p.item
+  text_style: 16, strikethrough if (p.done) else normal, muted if (p.done) else ink
+  on_tap: toggle_item(p)
+
+plan_card:
+  size: max, auto
+  color: card
+  shape: rounded
+  space_inside: 16
+  space_between: 10
+  children:
+    plan_title:
+      text: { english: "Plan", yoruba: "Ètò", french: "Programme" }
+      text_style: 17, bold, ink
+    plan_row(shown_trip.plan)
+    plan_input:
+      input: "Add to the plan"
+      limit: 80
+      size: max, auto
+      on_submit:
+        add_step(shown_trip, plan_card.plan_input.text)
+        plan_card.plan_input.text = ""
+
+plan_row(steps):
+  repeat: step in steps
+  size: max, auto
+  text: "{index + 1}. {step}"
+  space_inside: top bottom 12
+  text_style: 15, ink
+  on_hold: steps.remove(step)

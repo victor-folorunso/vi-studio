@@ -113,7 +113,9 @@ function writeStmt(g: Gen, w: Writer, s: Stmt, c: ExprCtx, pending: Set<string>,
         const name = s.target.name;
         if (top && pending.has(name)) {
           pending.delete(name);
-          w.line(`let ${c.scope!.lookup(name)!.js} = ${value};`);
+          // `list = []` then `list.add(x)`: TypeScript can't tell what an empty list will hold
+          const emptyList = s.value.kind === 'array' && s.value.elements.length === 0 && g.ts;
+          w.line(`let ${c.scope!.lookup(name)!.js}${emptyList ? ': any[]' : ''} = ${value};`);
           return;
         }
       }

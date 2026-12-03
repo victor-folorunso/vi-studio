@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
-  Animated, BackHandler, Easing, Image, LayoutAnimation, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Animated, BackHandler, Dimensions, Easing, Image, LayoutAnimation, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type GestureResponderHandlers, type ImageSourcePropType, type KeyboardTypeOptions, type LayoutChangeEvent, type PanResponderInstance,
 } from 'react-native';
 import { toColor } from './attrs/colors';
@@ -392,8 +392,12 @@ function Instance({ name, base, full, parent, pos, repeated, frame: frameIn, att
     measureAny(target, (t) => {
       const place = (o: { x: number; y: number }) => {
         const me = lay ?? { w: 0, h: 0 };
-        const left = anchor.side === 'left' ? t.x - me.w : anchor.side === 'right' ? t.x + t.w : t.x;
-        const topY = anchor.side === 'above' ? t.y - me.h : anchor.side === 'below' ? t.y + t.h : t.y;
+        let left = anchor.side === 'left' ? t.x - me.w : anchor.side === 'right' ? t.x + t.w : t.x;
+        let topY = anchor.side === 'above' ? t.y - me.h : anchor.side === 'below' ? t.y + t.h : t.y;
+        // a dropdown opened near an edge stays on the screen
+        const win = Dimensions.get('window');
+        left = Math.max(0, Math.min(left, win.width - me.w));
+        topY = Math.max(0, Math.min(topY, win.height - me.h));
         setAnchorAt({ left: left - o.x, top: topY - o.y });
       };
       if (parentNode) measureAny(parentNode, (pr) => place(pr));

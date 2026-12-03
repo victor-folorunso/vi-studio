@@ -17,7 +17,7 @@ function project(id: string): Record<string, string> {
     for (const f of readdirSync(d)) {
       const p = join(d, f);
       if (statSync(p).isDirectory()) walk(p);
-      else if (f.endsWith('.vi')) files[relative(dir, p).replace(/\\/g, '/')] = readFileSync(p, 'utf8').split('{{app_name}}').join('Test App');
+      else if (/\.(vi|jsx?|tsx?)$/.test(f)) files[relative(dir, p).replace(/\\/g, '/')] = readFileSync(p, 'utf8').split('{{app_name}}').join('Test App');
     }
   };
   walk(dir);
@@ -25,8 +25,8 @@ function project(id: string): Record<string, string> {
 }
 
 describe('project templates', () => {
-  it('has the five templates', () => {
-    expect(ids.sort()).toEqual(expect.arrayContaining(['blank', 'comet', 'counter', 'tictactoe', 'todo']));
+  it('has the six templates', () => {
+    expect(ids.sort()).toEqual(expect.arrayContaining(['blank', 'comet', 'counter', 'tictactoe', 'todo', 'tripbuddy']));
   });
 
   for (const id of ids) {
@@ -39,7 +39,8 @@ describe('project templates', () => {
         const r = compile(files['src/main.vi']!, { fileName: 'src/main.vi', files, listFiles });
         expect(r.diagnostics).toEqual([]);
         expect(r.kind).toBe('app');
-        expect(typecheckApp(r.files['App.tsx']!)).toEqual([]);
+        const js = Object.fromEntries(Object.entries(files).filter(([p]) => !p.endsWith('.vi')));
+        expect(typecheckApp(r.files['App.tsx']!, js)).toEqual([]);
         expect(r.files['App.tsx']).toContain('Test App');
       });
 
@@ -48,14 +49,14 @@ describe('project templates', () => {
         expect(raw).toContain('name: "{{app_name}}"');
         for (const [path, src] of Object.entries(files)) {
           expect(path.startsWith('src/'), path).toBe(true);
-          expect(src, path).not.toMatch(/^(from \S+ )?import /m);
+          if (path.endsWith('.vi')) expect(src, path).not.toMatch(/^(from \S+ )?import /m);
         }
         expect(Object.keys(files).length).toBeGreaterThanOrEqual(2);
       });
 
       it('every other file is a clean library', () => {
         for (const [path, src] of Object.entries(files)) {
-          if (path === 'src/main.vi') continue;
+          if (path === 'src/main.vi' || !path.endsWith('.vi')) continue;
           const r = compile(src, { fileName: path, files, listFiles, library: true });
           expect(r.diagnostics.filter((d) => !d.file || d.file === path), path).toEqual([]);
         }

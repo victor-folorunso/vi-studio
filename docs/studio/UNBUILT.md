@@ -5,5 +5,6 @@ The last build was `Vi Studio_0.2.0_x64-setup.exe` (5.05 MiB, 3 Dec 2026; also a
 Not built yet:
 
 - The website version (docs/studio/WEB.md). The desktop app shares its code, so the next installer also gets: a phone layout when the window is narrower than 760 px (Files / Code / App / Output tabs), and no change otherwise.
+- The Trip Buddy template (New Project), and the fixes found while building it: `list = []` in a function type-checks; a dropdown (`place: below x`) stays on the screen; an input nobody has typed in has empty text; `focus()` waits for a field in a popup that is just appearing; tap-size warnings judge the settled size.
 
 Rebuild only when the owner says so. Then clear this list.

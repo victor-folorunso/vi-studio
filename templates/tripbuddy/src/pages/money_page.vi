@@ -1,0 +1,122 @@
+<# The third tab: a currency picker, the budget slider, a chart of what was
+   spent (spend_chart comes from src/js/spend_chart.tsx) and the list. #>
+money_page:
+  size: max, max
+  arrange: scroll
+  space_inside: top 8, left right 20, bottom 24
+  space_between: 14
+  children:
+    money_title
+    currency_row
+    budget_card
+    spend_card
+    spend_row(spending)
+    spend_form
+
+money_title:
+  text: { english: "Money", yoruba: "Owó", french: "Argent" }
+  text_style: 28, bold, ink
+
+currency_row:
+  size: max, auto
+  arrange: row, scroll
+  space_between: 8
+  children:
+    currency_chip(currencies)
+
+currency_chip(codes):
+  repeat: code in codes
+  size: auto, auto
+  space_inside: 14, left right 14
+  shape: rounded
+  color: accent if (show_in == code) else card
+  text: code
+  text_style: 14, bold, on_accent if (show_in == code) else ink
+  spoken: "Show amounts in {code}"
+  on_tap: show_in = code
+
+budget_card:
+  size: max, auto
+  color: card
+  shape: rounded
+  space_inside: 16
+  space_between: 8
+  children:
+    budget_line:
+      text: { english: "Budget: {shown(budget)}", yoruba: "Ìnáwó: {shown(budget)}", french: "Budget : {shown(budget)}" }
+      text_style: 17, bold, ink
+    budget_slider:
+      slider: 100 to 10000
+      value: budget
+      color: accent
+      size: max, auto
+      spoken: "Budget in US dollars"
+      on_change: budget = budget_slider.value.round
+    budget_left:
+      text: "{shown(left_over())} left" if (left_over() >= 0) else "{shown(0 - left_over())} over budget"
+      text_style: 15, bold, good if (left_over() >= 0) else bad
+    rates_line:
+      text: rates_note()
+      text_style: 12, muted
+
+spend_card:
+  size: max, auto
+  color: card
+  shape: rounded
+  space_inside: 16
+  space_between: 8
+  children:
+    spend_title:
+      text: "Spent {shown(spent())} · biggest {shown(amounts().biggest)} · average {shown(amounts().average)}" if (spending.count > 0) else "Nothing spent yet"
+      text_style: 14, muted
+    spend_chart(amounts(), budget)
+
+spend_row(items):
+  repeat: s in items
+  size: max, auto
+  arrange: row, spread
+  color: card
+  shape: rounded
+  space_inside: 12
+  on_swipe:
+    left: items.remove(s)
+  children:
+    spend_what(s)
+    spend_amount(s)
+
+spend_what(s):
+  text: s.what
+  text_style: 15, ink
+
+spend_amount(s):
+  text: shown(s.amount)
+  text_style: 15, bold, ink
+
+spend_form:
+  size: max, auto
+  arrange: row
+  space_between: 8
+  children:
+    spend_what_box:
+      input: "What for?"
+      limit: 40
+      size: 45, auto
+      on_submit: focus(spend_form.spend_amount_box)
+    spend_amount_box:
+      input: "How much ({show_in})"
+      expects: number
+      size: 35, auto
+      on_submit: add_from_form()
+    spend_add:
+      icon: plus
+      space_inside: 10
+      size: 15, auto
+      text_style: 28, accent
+      spoken: "Add spending"
+      on_tap: add_from_form()
+
+add_from_form():
+  add_spend(spend_form.spend_what_box.text, spend_form.spend_amount_box.text)
+  spend_form.spend_what_box.text = ""
+  spend_form.spend_amount_box.text = ""
+  close_keyboard()

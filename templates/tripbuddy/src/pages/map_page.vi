@@ -1,0 +1,105 @@
+<# The second tab: a map with every trip as a pin, and how far each one is from you.
+   Tap a trip below to centre the map on it; hold it to open the trip.
+   Inside a map, place: location(…) makes a pin; it looks like whatever you make it. #>
+me = empty
+tapped_note = ""
+<# The trip the map is centred on; tap a trip in the list to move there #>
+map_focus = empty
+
+focus_trip():
+  if (map_focus != empty):
+    return map_focus
+  if (next_trip() != empty):
+    return next_trip()
+  return trips.first if (trips.count > 0) else { lat: 6.45, lon: 3.39 }
+
+find_me():
+  me = my_location()
+  if (me == empty):
+    announce("Couldn't find where you are")
+
+how_far(t):
+  if (me == empty):
+    return "Tap 📍 to see how far"
+  return "{me.distance_to(location(t.lat, t.lon)).text} away"
+
+map_page:
+  size: max, max
+  space_inside: top 8, left right 20, bottom 16
+  space_between: 12
+  children:
+    map_heading
+    world_map
+    tapped_line
+    distance_row(trips)
+
+map_heading:
+  size: max, auto
+  arrange: row, spread
+  children:
+    map_title:
+      text: { english: "Map", yoruba: "Máàpù", french: "Carte" }
+      text_style: 28, bold, ink
+    find_me_button:
+      text: "📍"
+      text_style: 26
+      space_inside: 8
+      spoken: "Find me"
+      on_tap: find_me()
+
+world_map:
+  map: location(focus_trip().lat, focus_trip().lon)
+  zoom: city
+  size: max, 50
+  shape: rounded
+  on_tap: tapped_note = world_map.tapped.address
+  children:
+    trip_pin(trips)
+    me_pin
+
+trip_pin(trips):
+  repeat: t in trips
+  place: location(t.lat, t.lon)
+  size: auto, auto
+  color: accent
+  shape: rounded
+  space_inside: 6, left right 10
+  text: t.city
+  text_style: 13, bold, on_accent
+  on_tap: open_trip(t)
+
+me_pin:
+  visible: me != empty
+  place: location(me.latitude, me.longitude) if (me != empty) else location(0, 0)
+  size: 5
+  shape: circle
+  color: bad
+  outline: 3, white
+  spoken: "You are here"
+
+tapped_line:
+  visible: tapped_note != ""
+  text: "📌 {tapped_note}"
+  text_style: 14, muted
+
+distance_row(trips):
+  repeat: t in trips
+  size: max, auto
+  arrange: row, spread
+  color: card
+  shape: rounded
+  space_inside: 12
+  spoken: "Show {t.city} on the map"
+  on_tap: map_focus = t
+  on_hold: open_trip(t)
+  children:
+    distance_city(t)
+    distance_far(t)
+
+distance_city(t):
+  text: t.city
+  text_style: 15, bold, accent if (focus_trip() == t) else ink
+
+distance_far(t):
+  text: how_far(t)
+  text_style: 14, muted

@@ -18,6 +18,7 @@ export const TEMPLATES: ProjectTemplate[] = [
   { id: 'todo', label: 'To-do', icon: 'ti-list-check', desc: 'Tasks you add, tick off and swipe away.', files: 'src/main.vi · tasks.vi · theme.vi · components/' },
   { id: 'tictactoe', label: 'Tic-tac-toe', icon: 'ti-grid-3x3', desc: 'Two players, a board and a scoreboard.', files: 'src/main.vi · game.vi · theme.vi · components/' },
   { id: 'comet', label: 'Comet Glide', icon: 'ti-comet', desc: 'Tap to fly a comet through gates of light.', files: 'src/main.vi · world.vi · play.vi · components/' },
+  { id: 'tripbuddy', label: 'Trip Buddy', icon: 'ti-plane', desc: 'A big travel app: tabs, maps, live weather and rates, themes, three languages, a game.', files: 'src/main.vi · trips.vi · money.vi · pages/ · screens/ · js/' },
 ];
 
 export const DEFAULT_TEMPLATE = 'blank';

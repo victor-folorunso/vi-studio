@@ -1,0 +1,58 @@
+<# Money: live exchange rates, a budget and what has been spent.
+   Amounts are kept in US dollars and shown in the currency you pick. #>
+saved budget = 1500
+saved spending = [
+  { what: "Flights", amount: 640 },
+  { what: "Hotel deposit", amount: 220 },
+  { what: "Train tickets", amount: 95 }
+]
+saved show_in = "USD"
+
+currencies = ["USD", "EUR", "GBP", "NGN", "GHS", "JPY"]
+
+<# Open Exchange Rates' free feed (no key needed), loaded when the app opens #>
+rates = empty
+rates_time = empty
+
+get_rates():
+  answer = load("https://open.er-api.com/v6/latest/USD", 10 seconds)
+  if (answer != empty):
+    rates = answer.rates
+    rates_time = now()
+
+<# How many of a currency one US dollar buys (1 until the rates arrive) #>
+rate_of(code):
+  if (rates == empty):
+    return 1
+  return rates[code]
+
+<# An amount in dollars, shown in the chosen currency: "₦1,250,000.00" #>
+shown(dollars):
+  return (dollars * rate_of(show_in)).money(show_in)
+
+amounts():
+  list = []
+  for s in spending:
+    list.add(s.amount)
+  return list
+
+spent():
+  return amounts().total
+
+left_over():
+  return budget - spent()
+
+add_spend(what, amount_text):
+  amount = number(amount_text)
+  if (what.tidy == "" or amount == empty):
+    announce("Write what it was and how much")
+    return
+  spending.add({ what: what.tidy, amount: amount / rate_of(show_in) })
+  if (left_over() < 0):
+    vibrate()
+    announce("Over budget")
+
+rates_note():
+  if (rates == empty):
+    return "Rates not loaded yet: amounts are in US dollars"
+  return "Rates updated {rates_time.ago}"

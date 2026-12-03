@@ -3,7 +3,7 @@ import type { StoredFile } from './db';
 import iconUrl from '../../../../brand/app-assets/icon.png?inline';
 import splashUrl from '../../../../brand/app-assets/splash-icon.png?inline';
 
-const SOURCES = import.meta.glob('../../../../templates/**/*.vi', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const SOURCES = import.meta.glob(['../../../../templates/**/*.vi', '../../../../templates/**/src/js/*.{js,jsx,ts,tsx}'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 function fromDataUrl(url: string): Uint8Array {
   const b = atob(url.slice(url.indexOf(',') + 1));

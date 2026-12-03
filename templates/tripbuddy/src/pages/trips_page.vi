@@ -1,0 +1,118 @@
+<# The first tab: the next trip in big letters, then every trip as a card.
+   Tap a card to open it; swipe it left to delete it. #>
+trips_page:
+  size: max, max
+  arrange: scroll
+  space_inside: top 8, left right 20, bottom 24
+  space_between: 14
+  children:
+    next_banner
+    trips_heading
+    trip_card(trips) if (trips.count > 0) else no_trips
+    add_trip_button
+
+next_banner:
+  visible: next_trip() != empty
+  size: max, auto
+  color: accent
+  shape: rounded
+  space_inside: 20
+  space_between: 4
+  on_tap: open_trip(next_trip())
+  children:
+    banner_label:
+      text: { english: "NEXT TRIP", yoruba: "ÌRÌN ÀJÒ TÓ Ń BỌ̀", french: "PROCHAIN VOYAGE" }
+      text_style: 12, bold, on_accent
+    banner_city:
+      text: next_trip().city if (next_trip() != empty) else ""
+      text_style: 34, bold, on_accent
+    banner_when:
+      text: countdown(next_trip()) if (next_trip() != empty) else ""
+      text_style: 17, on_accent
+
+trips_heading:
+  text: { english: "Your trips ({trips.count})", yoruba: "Àwọn ìrìn àjò rẹ ({trips.count})", french: "Vos voyages ({trips.count})" }
+  text_style: 15, bold, muted
+  space_around: top 6
+
+trip_card(trips):
+  repeat: t in trips
+  size: max, auto
+  color: card
+  shape: rounded
+  space_inside: 16
+  space_between: 12
+  arrange: row
+  spoken: "{t.city}, {t.country}"
+  on_tap: open_trip(t)
+  on_swipe:
+    left: delete_trip(t)
+  children:
+    trip_flag(t)
+    trip_info(t)
+    trip_packed(t)
+
+<# A container written inside another can't see the values the outer one takes,
+   so each piece that needs the trip takes it too: trip_info(t), info_city(t), … #>
+trip_flag(t):
+  size: 14
+  shape: circle
+  color: accent_soft
+  arrange: center
+  text: t.city.first.upper
+  text_style: 20, bold, accent
+
+trip_info(t):
+  size: 60, auto
+  space_between: 2
+  children:
+    info_city(t)
+    info_dates(t)
+    info_count(t)
+
+info_city(t):
+  text: "{t.city}, {t.country}"
+  text_style: 17, bold, ink
+
+info_dates(t):
+  text: trip_dates(t)
+  text_style: 13, muted
+
+info_count(t):
+  text: countdown(t)
+  text_style: 13, semibold, accent
+
+trip_packed(t):
+  size: 20, auto
+  arrange: center
+  children:
+    packed_number(t)
+    packed_label:
+      text: { english: "packed", yoruba: "ti dì", french: "prêt" }
+      text_style: 11, muted
+
+packed_number(t):
+  text: "{packed(t).round}%"
+  text_style: 16, bold, good if (packed(t) == 100) else ink
+
+no_trips:
+  size: max, auto
+  space_inside: top 40
+  arrange: center
+  space_between: 8
+  children:
+    no_trips_icon:
+      text: "🧳"
+      text_style: 48
+      spoken: empty
+    no_trips_text:
+      text: { english: "No trips yet. Where to?", yoruba: "Kò sí ìrìn àjò kankan. Ibo ni?", french: "Aucun voyage. On va où ?" }
+      text_style: 16, muted
+
+add_trip_button:
+  button: { english: "+ Add a trip", yoruba: "+ Fi ìrìn àjò kún un", french: "+ Ajouter un voyage" }
+  size: max, auto
+  color: accent_soft
+  text_style: 16, bold, accent
+  shape: rounded
+  on_tap: open_add_trip()

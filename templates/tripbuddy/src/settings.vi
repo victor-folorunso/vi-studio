@@ -1,0 +1,239 @@
+<# Settings: the look (themes), the language, Trip Buddy Pro and a PIN lock.
+   saved remembers each choice; secret keeps the PIN in the phone's locked storage. #>
+saved look = "auto"
+saved language = "english"
+secret pin = ""
+locked = false
+pin_note = ""
+
+<# Put the saved look and language back when the app opens #>
+apply_settings():
+  apply_look()
+  if (language == "yoruba"):
+    use_language(yoruba)
+  else if (language == "french"):
+    use_language(french)
+  else:
+    use_language(english)
+  locked = pin != ""
+
+apply_look():
+  if (look == "sunset" and owns(pro)):
+    use_theme(sunset)
+  else if (look == "dark"):
+    use_theme(dark)
+  else if (look == "light"):
+    use_theme(light)
+  else:
+    use_theme(dark if (dark_mode()) else light)
+
+choose_look(name):
+  if (name == "sunset" and not owns(pro)):
+    announce("Sunset comes with Trip Buddy Pro")
+    return
+  look = name
+  apply_look()
+
+choose_language(name):
+  language = name
+  apply_settings()
+
+get_pro():
+  if (buy(pro)):
+    vibrate()
+    announce("Thank you! Sunset is yours")
+    choose_look("sunset")
+
+set_pin(text):
+  if (text.count == 4 and text.is_number):
+    pin = text
+    pin_note = "PIN set. The app asks for it next time."
+  else if (text == ""):
+    pin = ""
+    pin_note = "PIN removed."
+  else:
+    pin_note = "A PIN is 4 numbers."
+
+try_pin(text):
+  if (text.count == 4):
+    if (text == pin):
+      locked = false
+      close_keyboard()
+    else:
+      vibrate()
+      shake(lock_cover.lock_box, 0.3 seconds)
+      lock_cover.lock_box.text = ""
+
+start_over():
+  reset(trips)
+  reset(spending)
+  reset(entries)
+  reset(best)
+  reset(budget)
+  close_menu()
+  announce("Everything is back to the start")
+
+open_menu():
+  menu_shade.visible = true
+  side_menu.visible = true
+
+close_menu():
+  menu_shade.visible = false
+  side_menu.visible = false
+  close_keyboard()
+
+<# The dimmed background behind the menu: a tap on it closes the menu #>
+menu_shade:
+  visible: false
+  layer: top
+  size: max, max
+  color: shade
+  appear: fade
+  on_tap: close_menu()
+
+side_menu:
+  visible: false
+  layer: top
+  place: right
+  appear: slide_left
+  size: 82, 100
+  color: page
+  arrange: scroll
+  space_inside: 24, top 48
+  space_between: 14
+  children:
+    menu_title
+    look_label
+    look_row
+    language_label
+    language_row
+    pro_card
+    pin_label
+    pin_box
+    pin_line
+    reset_button
+
+  menu_title:
+    text: { english: "Settings", yoruba: "Ètò", french: "Réglages" }
+    text_style: 26, bold, ink
+
+  look_label:
+    text: { english: "LOOK", yoruba: "ÌRÍSÍ", french: "APPARENCE" }
+    text_style: 12, bold, muted
+
+  look_row:
+    size: max, auto
+    arrange: row, scroll
+    space_between: 8
+    children:
+      look_chip("auto", "Auto")
+      look_chip("light", "Light")
+      look_chip("dark", "Dark")
+      look_chip("sunset", "Sunset" if (owns(pro)) else "🔒 Sunset")
+
+  language_label:
+    text: { english: "LANGUAGE", yoruba: "ÈDÈ", french: "LANGUE" }
+    text_style: 12, bold, muted
+
+  language_row:
+    size: max, auto
+    arrange: row
+    space_between: 8
+    children:
+      language_chip("english", "English")
+      language_chip("yoruba", "Yorùbá")
+      language_chip("french", "Français")
+
+  pro_card:
+    size: max, auto
+    color: accent_soft
+    shape: rounded
+    space_inside: 16
+    space_between: 6
+    children:
+      pro_title:
+        text: "⭐ Trip Buddy Pro" if (not owns(pro)) else "⭐ You have Pro"
+        text_style: 17, bold, ink
+      pro_text:
+        text: "Unlocks the Sunset look. One payment, yours for good."
+        text_style: 13, muted
+      pro_buy:
+        visible: not owns(pro)
+        <# the price shows once the store has answered (in a phone build) #>
+        button: "Get Pro · {price_of(pro)}" if (price_of(pro) != "") else "Get Pro"
+        size: max, auto
+        color: gold
+        text_style: 15, bold, black
+        shape: rounded
+        on_tap: get_pro()
+      pro_restore:
+        visible: not owns(pro)
+        text: "Restore purchases"
+        text_style: 13, bold, accent
+        space_inside: top bottom 14
+        on_tap: restore_purchases()
+
+  pin_label:
+    text: { english: "PIN LOCK", yoruba: "ÀMÌ ÌDÁÀBÒBÒ", french: "CODE PIN" }
+    text_style: 12, bold, muted
+
+  pin_box:
+    input: "4 numbers, or empty for none"
+    expects: password
+    limit: 4
+    size: max, auto
+    on_submit: set_pin(side_menu.pin_box.text)
+
+  pin_line:
+    visible: pin_note != ""
+    text: pin_note
+    text_style: 13, muted
+
+  reset_button:
+    button: { english: "Start over", yoruba: "Bẹ̀rẹ̀ lẹ́ẹ̀kan sí i", french: "Tout recommencer" }
+    size: max, auto
+    color: card
+    text_style: 15, bold, bad
+    shape: rounded
+    on_hold: start_over()
+
+look_chip(name, label):
+  size: auto, auto
+  space_inside: 14, left right 12
+  shape: rounded
+  color: accent if (look == name) else card
+  text: label
+  text_style: 14, bold, on_accent if (look == name) else ink
+  on_tap: choose_look(name)
+
+language_chip(name, label):
+  size: auto, auto
+  space_inside: 14, left right 12
+  shape: rounded
+  color: accent if (language == name) else card
+  text: label
+  text_style: 14, bold, on_accent if (language == name) else ink
+  on_tap: choose_language(name)
+
+<# Covers everything until the right PIN is typed #>
+lock_cover:
+  visible: locked
+  layer: top
+  size: max, max
+  color: page
+  arrange: center
+  space_between: 16
+  children:
+    lock_icon:
+      icon: lock
+      text_style: 48, accent
+      spoken: empty
+    lock_text:
+      text: { english: "Enter your PIN", yoruba: "Tẹ PIN rẹ", french: "Entrez votre code" }
+      text_style: 20, bold, ink
+    lock_box:
+      input: "••••"
+      expects: password
+      limit: 4
+      size: 50, auto
+      on_change: try_pin(lock_cover.lock_box.text)

@@ -1,0 +1,46 @@
+<# The app's colours, one set per theme. Use the names like any colour;
+   use_theme(dark) switches every screen at once (see settings.vi). #>
+themes:
+  light:
+    page: rgb(244, 247, 250)
+    card: white
+    ink: rgb(17, 24, 39)
+    muted: rgb(100, 112, 130)
+    line: rgb(226, 232, 240)
+    accent: rgb(14, 116, 144)
+    accent_soft: rgb(207, 236, 243)
+    on_accent: white
+    good: rgb(22, 163, 74)
+    bad: rgb(220, 38, 38)
+    sky_top: rgb(186, 230, 253)
+    ground_color: rgb(120, 113, 108)
+  dark:
+    page: rgb(11, 15, 25)
+    card: rgb(23, 30, 45)
+    ink: rgb(241, 245, 249)
+    muted: rgb(148, 163, 184)
+    line: rgb(42, 52, 70)
+    accent: rgb(56, 189, 248)
+    accent_soft: rgb(12, 52, 74)
+    on_accent: rgb(11, 15, 25)
+    good: rgb(74, 222, 128)
+    bad: rgb(248, 113, 113)
+    sky_top: rgb(30, 41, 82)
+    ground_color: rgb(68, 64, 60)
+  sunset:
+    page: rgb(255, 241, 230)
+    card: rgb(255, 250, 245)
+    ink: rgb(67, 20, 7)
+    muted: rgb(154, 82, 52)
+    line: rgb(254, 215, 170)
+    accent: rgb(234, 88, 12)
+    accent_soft: rgb(255, 222, 196)
+    on_accent: white
+    good: rgb(21, 128, 61)
+    bad: rgb(190, 18, 60)
+    sky_top: rgb(253, 186, 116)
+    ground_color: rgb(124, 45, 18)
+
+<# Colours that stay the same in every theme #>
+shade = rgb(0, 0, 0, 0.45)
+gold = rgb(245, 158, 11)

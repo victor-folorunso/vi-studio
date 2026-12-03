@@ -1,5 +1,5 @@
 /** Pieces 17–32: the pure helpers (dates, text and number helpers, places, themes, kept values, normalize). */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { normalize, placeAnchor, sliderRange } from '../src/attrs/aliases';
 import { toColor } from '../src/attrs/colors';
 import { get, str } from '../src/builtins';
@@ -102,10 +102,18 @@ describe('tap areas', () => {
     const { onWarn } = await import('../src/store');
     const seen: string[] = [];
     const off = onWarn((m) => seen.push(m));
+    vi.useFakeTimers();
     checkTapArea({ on_click: () => {} }, 'tiny', 'tiny', 20, 20);
     checkTapArea({ on_click: () => {} }, 'tiny', 'tiny', 20, 20);
     checkTapArea({ on_click: () => {} }, 'big', 'big', 60, 50);
     checkTapArea({}, 'label', 'label', 10, 10);
+    // a size seen while the screen is still settling doesn't count
+    checkTapArea({ on_click: () => {} }, 'icon', 'icon', 20, 20);
+    checkTapArea({ on_click: () => {} }, 'icon', 'icon', 44, 46);
+    vi.runAllTimers();
+    checkTapArea({ on_click: () => {} }, 'tiny', 'tiny', 20, 20);
+    vi.runAllTimers();
+    vi.useRealTimers();
     off();
     expect(seen).toHaveLength(1);
     expect(seen[0]).toContain("'tiny' is 20 × 20 points");

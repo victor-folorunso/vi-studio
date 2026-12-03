@@ -1,0 +1,144 @@
+<# Trip Buddy: plan trips, see them on a map, keep to a budget, write a journal
+   and play a game while you wait at the gate. It shows off most of Vi.
+   config.vi      name, icon, splash, languages and the Pro product
+   theme.vi       three themes: light, dark and sunset
+   trips.vi       the trips, countdowns and live weather
+   money.vi       exchange rates, budget and spending
+   game.vi        the rules of Suitcase Dash
+   settings.vi    look, language, Pro, PIN lock and the side menu
+   pages/         the five tabs
+   screens/       the trip screen
+   components/    the add-trip sheet
+   js/            a chart written in React Native (Vi's escape hatch) #>
+tips = [
+  "Roll your clothes: they take less space and crease less.",
+  "Photograph your passport and email it to yourself.",
+  "Keep a spare charger in your hand luggage.",
+  "Learn hello and thank you in the local language.",
+  "Download the map of the city before you fly."
+]
+tip_now = ""
+
+<# Shake the phone for a travel tip #>
+show_tip():
+  tip_now = tips[random(0, tips.count)]
+  tip_toast.visible = true
+  announce(tip_now)
+  after(4 seconds, hide_tip())
+
+hide_tip():
+  tip_toast.visible = false
+
+<# The Android back button closes what is open first #>
+back_pressed():
+  if (side_menu.visible):
+    close_menu()
+  else if (add_sheet.visible):
+    close_add_trip()
+  else if (tabs.page != trips_page):
+    open_tab("trips")
+
+<# Which tab is showing, by name, and how to switch #>
+current_tab = "trips"
+
+open_tab(name):
+  current_tab = name
+  if (name == "trips"):
+    go_to(trips_page, fade)
+  else if (name == "map"):
+    go_to(map_page, fade)
+  else if (name == "money"):
+    go_to(money_page, fade)
+  else if (name == "journal"):
+    go_to(journal_page, fade)
+  else:
+    go_to(play_page, fade)
+
+main home:
+  color: page
+  on_open:
+    apply_settings()
+    get_rates()
+  on_dark_mode: apply_look()
+  on_shake: show_tip()
+  on_back: back_pressed()
+  children:
+    top_bar
+    tabs
+    tab_bar
+    tip_toast
+    menu_shade
+    side_menu
+    add_sheet
+    lock_cover
+
+top_bar:
+  size: max, auto
+  arrange: row, spread
+  space_inside: top 12, left right 20, bottom 4
+  children:
+    app_name:
+      text: "✈️ {{app_name}}"
+      text_style: 15, bold, accent
+    settings_button:
+      icon: settings
+      space_inside: 10
+      text_style: 24, ink
+      spoken: "Settings"
+      on_tap: open_menu()
+
+<# One page at a time; go_to(page) switches between them #>
+tabs:
+  arrange: pages
+  size: max, max
+  children:
+    trips_page
+    map_page
+    money_page
+    journal_page
+    play_page
+
+tab_bar:
+  size: max, auto
+  arrange: row, spread
+  color: card
+  space_inside: top 8, bottom 14, left right 12
+  children:
+    tab_button("trips", "🧳", { english: "Trips", yoruba: "Ìrìn", french: "Voyages" })
+    tab_button("map", "🗺️", { english: "Map", yoruba: "Máàpù", french: "Carte" })
+    tab_button("money", "💰", { english: "Money", yoruba: "Owó", french: "Argent" })
+    tab_button("journal", "📔", { english: "Journal", yoruba: "Ìwé", french: "Journal" })
+    tab_button("play", "🎮", { english: "Play", yoruba: "Eré", french: "Jouer" })
+
+tab_button(name, emoji, label):
+  size: 20, auto
+  arrange: center
+  space_between: 2
+  spoken: label
+  on_tap: open_tab(name)
+  children:
+    tab_emoji(emoji)
+    tab_label(name, label)
+
+tab_emoji(emoji):
+  text: emoji
+  text_style: 22
+  spoken: empty
+
+tab_label(name, label):
+  text: label
+  text_style: 11, bold, accent if (current_tab == name) else muted
+
+<# A travel tip that slides down when the phone is shaken #>
+tip_toast:
+  visible: false
+  layer: top
+  place: top
+  appear: slide_down
+  size: 90, auto
+  color: ink
+  shape: rounded
+  space_inside: 16
+  space_around: top 40
+  text: "💡 {tip_now}"
+  text_style: 15, page

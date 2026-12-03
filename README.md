@@ -27,8 +27,9 @@ All the code that goes into the installer is in this repository, so you can read
 
 ## Templates
 
-New projects start from a template (Blank, Counter, To-do, Tic-tac-toe, and the game Comet
-Glide), already split into files the way the lessons teach:
+New projects start from a template (Blank, Counter, To-do, Tic-tac-toe, the game Comet Glide, and
+Trip Buddy, a big travel app that uses most of the language), already split into files the way the
+lessons teach:
 
 ```
 main.vi        the main screen: imports the rest

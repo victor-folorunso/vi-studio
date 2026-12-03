@@ -103,7 +103,10 @@ export function getAttr(key: string, attr: string): unknown {
   if (full !== undefined) {
     const e = registry.get(full)!;
     const o = overridesFor(full, e.base);
-    return attr in o ? o[attr] : e.attrs[attr];
+    const v = attr in o ? o[attr] : e.attrs[attr];
+    // a text field nobody has typed in yet holds empty text, not nothing
+    if (v === undefined && attr === 'text' && (e.attrs.type === 'input' || e.attrs.type === 'search_bar')) return '';
+    return v;
   }
   const group = groupOf(key);
   if (group.length) {

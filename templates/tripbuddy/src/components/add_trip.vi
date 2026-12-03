@@ -1,0 +1,110 @@
+<# A bottom sheet for a new trip: a city, a date and how many nights.
+   The city is looked up on Open-Meteo's free map search to find where it is. #>
+new_date = empty
+form_note = ""
+
+open_add_trip():
+  new_date = empty
+  form_note = ""
+  add_sheet.visible = true
+  focus(add_sheet.city_box)
+
+close_add_trip():
+  add_sheet.visible = false
+  close_keyboard()
+
+pick_date():
+  new_date = choose_date()
+
+save_trip():
+  city = add_sheet.city_box.text.tidy
+  nights = number(add_sheet.nights_box.text)
+  if (city == ""):
+    form_note = "Which city?"
+    return
+  if (nights == empty or nights < 1):
+    form_note = "How many nights?"
+    return
+  if (new_date == empty):
+    form_note = "Pick a start date"
+    return
+  form_note = "Finding {city}…"
+  found = load("https://geocoding-api.open-meteo.com/v1/search?name={city}&count=1", 10 seconds)
+  if (found == empty or found.results == empty):
+    form_note = "Couldn't find {city}. Check the spelling or the internet."
+    return
+  place = found.results[0]
+  trips.add({
+    city: place.name, country: place.country, lat: place.latitude, lon: place.longitude,
+    year: new_date.year, month: new_date.month, day: new_date.day, nights: nights,
+    packing: [{ item: "Passport", done: false }], plan: []
+  })
+  add_sheet.city_box.text = ""
+  add_sheet.nights_box.text = ""
+  close_add_trip()
+  vibrate()
+  announce("Trip to {place.name} added")
+
+add_sheet:
+  visible: false
+  layer: top
+  place: bottom
+  appear: slide_up
+  size: max, auto
+  color: card
+  shape: rounded
+  shadow: true
+  space_inside: 22, bottom 36
+  space_between: 12
+  children:
+    sheet_top
+    city_box
+    nights_box
+    date_button
+    sheet_note
+    save_button
+
+  sheet_top:
+    size: max, auto
+    arrange: row, spread
+    children:
+      sheet_title:
+        text: { english: "New trip", yoruba: "Ìrìn àjò tuntun", french: "Nouveau voyage" }
+        text_style: 22, bold, ink
+      sheet_close:
+        icon: close
+        space_inside: 10
+        text_style: 24, muted
+        spoken: "Close"
+        on_tap: close_add_trip()
+
+  city_box:
+    input: "City, like Nairobi"
+    limit: 60
+    size: max, auto
+    on_submit: focus(add_sheet.nights_box)
+
+  nights_box:
+    input: "Nights"
+    expects: number
+    limit: 3
+    size: max, auto
+    on_submit: pick_date()
+
+  date_button:
+    button: "Starts {new_date.weekday} {new_date.date}" if (new_date != empty) else "Pick a start date"
+    size: max, auto
+    on_tap: pick_date()
+
+  sheet_note:
+    visible: form_note != ""
+    text: form_note
+    text_style: 14, bad
+
+  save_button:
+    button: { english: "Save trip", yoruba: "Fi pamọ́", french: "Enregistrer" }
+    size: max, auto
+    color: accent
+    text_style: 17, bold, on_accent
+    shape: rounded
+    on_tap: save_trip()

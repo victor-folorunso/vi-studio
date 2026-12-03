@@ -1,0 +1,100 @@
+<# The fifth tab: the game. Tap (or press space) to jump, P to pause.
+   Each bag starts at the spawner (starts_at) and rolls left by itself (move: left);
+   when it leaves the field, on_leave takes it off the list. #>
+play_page:
+  size: max, max
+  space_inside: top 8, left right 20, bottom 16
+  space_between: 10
+  children:
+    play_top
+    play_field
+
+play_top:
+  size: max, auto
+  arrange: row, spread
+  children:
+    play_title:
+      text: { english: "Suitcase Dash", yoruba: "Ẹrù Sáré", french: "Course aux valises" }
+      text_style: 24, bold, ink
+    pause_button:
+      visible: run_state == "playing" or run_state == "paused"
+      text: "▶" if (run_state == "paused") else "❚❚"
+      text_style: 20, bold, ink
+      space_inside: 12
+      spoken: "Carry on" if (run_state == "paused") else "Pause"
+      on_tap: toggle_pause()
+
+play_field:
+  size: max, max
+  color: sky_top
+  shape: rounded
+  on_touch: hop()
+  on_key:
+    space: hop()
+    p: toggle_pause()
+  on_hit:
+    runner, bag: crash()
+  children:
+    run_score:
+      place: 50, 10
+      text: "{score}"
+      text_style: 40, bold, ink
+    run_best:
+      place: 85, 10
+      text: "Best {best}"
+      text_style: 13, bold, muted
+    runner
+    spawner
+    bag(bags)
+    floor:
+      place: bottom
+      size: max, 10
+      color: ground_color
+      solid: true
+    run_card
+
+<# You: falls with gravity until it lands on the floor (solid: true) #>
+runner:
+  place: 20, 70
+  size: 12, 12
+  text: "🏃"
+  text_style: 40
+  gravity: strong
+  stay_inside: parent
+  spoken: "You"
+
+<# Where new bags appear, at the right-hand edge #>
+spawner:
+  place: 96, 84
+  size: 1, 1
+
+bag(items):
+  repeat: b in items
+  starts_at: spawner
+  size: 10, 8
+  text: bag_face(b.kind)
+  text_style: 30
+  move: left
+  speed: fast
+  on_leave: items.remove(b)
+
+run_card:
+  visible: run_state == "ready" or run_state == "over"
+  place: 50, 40
+  size: 80, auto
+  color: card
+  shape: rounded
+  space_inside: 20
+  space_between: 6
+  arrange: center
+  children:
+    card_big:
+      text: "Missed your flight!" if (run_state == "over") else "Suitcase Dash"
+      text_style: 22, bold, ink
+    card_score:
+      visible: run_state == "over"
+      text: "New best!" if (score == best and score > 0) else "{score} points · best {best}"
+      text_style: 16, bold, accent
+    card_hint:
+      text: { english: "Tap to run, tap again to jump", yoruba: "Tẹ̀ láti sáré, tẹ̀ lẹ́ẹ̀kan sí i láti fò", french: "Touchez pour courir, encore pour sauter" }
+      text_style: 14, muted

@@ -18,6 +18,7 @@ The templates are small, finished apps you can learn from and change:
 | To-do | Tasks you add, tick off and delete, with an empty state. |
 | Tic-tac-toe | Two players, a 3×3 board and a running score. |
 | Comet Glide | A tap-to-fly arcade game: steer a comet through gates of light. |
+| Trip Buddy | A big travel app that shows off most of Vi: five tabs, a trip screen, popups and a side menu, live weather and exchange rates, a map, a budget slider, a photo journal, three themes, three languages, Pro purchase, a PIN lock, a jumping game and a chart written in JavaScript. |
 
 Every template is laid out the same way, so you always know where to look:
 

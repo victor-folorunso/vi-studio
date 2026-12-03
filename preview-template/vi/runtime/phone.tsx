@@ -250,13 +250,18 @@ type Focusable = { focus(): void };
 /** Inputs, by full path (Box registers each TextInput). */
 export const inputs = new Map<string, Focusable>();
 
-export function focus(box: unknown): void {
+export function focus(box: unknown, tries = 10): void {
   if (!isRef(box)) return;
   for (const [full, i] of inputs) {
     if (full === box.path || full.endsWith(`.${box.path}`) || full.split('.').pop() === box.path.split('.').pop()) {
       i.focus();
       return;
     }
+  }
+  // a field in a popup that was only just made visible appears a moment later
+  if (tries > 0) {
+    setTimeout(() => focus(box, tries - 1), 50);
+    return;
   }
   warnOnce(`focus:${box.path}`, `focus(${box.path}): that container is not an input`);
 }

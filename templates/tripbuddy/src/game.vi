@@ -1,0 +1,65 @@
+<# Suitcase Dash, the game on the Play tab: jump over the bags rolling down
+   the airport floor. Gravity, solid ground, moving bags and collisions are
+   built in (gravity:, solid:, move:, on_hit:); these functions are the rules. #>
+saved best = 0
+score = 0
+<# "ready", "playing", "paused" or "over" #>
+run_state = "ready"
+bags = []
+ticker = 0
+ticks = 0
+<# ticks until the next bag #>
+next_bag = 10
+
+start_run():
+  bags.clear()
+  score = 0
+  ticks = 0
+  next_bag = 10
+  run_state = "playing"
+  play()
+  ticker = every(0.1 seconds, tick())
+
+<# Ten times a second: a point, and now and then a new bag #>
+tick():
+  ticks = ticks + 1
+  score = score + 1
+  next_bag = next_bag - 1
+  if (next_bag <= 0):
+    bags.add({ kind: random(1, 4) })
+    <# bags come closer together as the score grows #>
+    next_bag = random(8, 16) if (score < 300) else random(6, 11)
+
+hop():
+  if (run_state == "playing"):
+    jump(runner)
+  else if (run_state == "ready" or run_state == "over"):
+    start_run()
+
+toggle_pause():
+  if (run_state == "playing"):
+    run_state = "paused"
+    pause()
+  else if (run_state == "paused"):
+    run_state = "playing"
+    play()
+
+crash():
+  if (run_state != "playing"):
+    return
+  stop(ticker)
+  run_state = "over"
+  shake(screen, 0.4 seconds)
+  flash(runner, red)
+  vibrate()
+  if (score > best):
+    best = score
+    announce("New best: {score}")
+  after(0.6 seconds, pause())
+
+bag_face(kind):
+  if (kind == 1):
+    return "🧳"
+  if (kind == 2):
+    return "🎒"
+  return "💼"
