@@ -1,0 +1,32 @@
+<# The comet: a tail of fading sparks that follows where it just was,
+   a soft glow, and a bright head. #>
+<# It covers the whole sky (same size as the field), so its parts can use
+   the same x and y as everything else. #>
+comet_parts:
+  size: 100, 100
+  arrange: column
+  place: 50, 50
+  children:
+    spark(trail[2], 9.5, 2.6, tail_3)
+    spark(trail[1], 7, 3.4, tail_2)
+    spark(trail[0], 4.5, 4.4, tail_1)
+    comet_halo
+    comet_head
+
+spark(y, behind, size, tint):
+  size: size
+  color: tint
+  shape: circle
+  place: COMET_X - behind, y
+
+comet_halo:
+  size: 12
+  color: comet_glow
+  shape: circle
+  place: COMET_X comet_y
+
+comet_head:
+  size: 6
+  color: comet_core
+  shape: circle
+  place: COMET_X comet_y

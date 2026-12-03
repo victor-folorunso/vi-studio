@@ -1,13 +1,18 @@
 /**
  * Whole-program analysis done before any code is written:
- *  - function table (with nested functions) and async propagation (wait_sec, transitively)
+ *  - function table (with nested functions) and async propagation (wait, transitively)
  *  - parameterised containers (functions containing attribute lines)
  *  - the container tree (global, nested blocks, inline children) and component names
  *  - config screen names
  */
 import type { Attribute, ContainerDef, Expr, FunctionDef, Loc, Program, Stmt } from '../ast';
 import { eachExpr, eachStmt, stmtExprs } from './walk';
+import { desugarAttributes } from './desugar';
 import { isReservedIdent, pascal, safeIdent } from './names';
+import { BUILTINS } from '../vocab';
+
+/** Built-ins that give back their answer later; a function calling one is async. */
+const ASYNC_NAMES: ReadonlySet<string> = new Set(['wait', ...BUILTINS.filter((b) => b.async).map((b) => b.name)]);
 
 export interface FnInfo {
   def: FunctionDef;
@@ -80,8 +85,9 @@ function buildFn(def: FunctionDef, parent: FnInfo | null, all: FnInfo[]): FnInfo
   return info;
 }
 
-/** Mark every function that calls wait_sec directly or through other functions. */
-function propagateAsync(a: { functions: Map<string, FnInfo> }, all: FnInfo[]): void {
+/** Mark every function that calls wait directly or through other functions. */
+function propagateAsync(a: { functions: Map<string, FnInfo>; program?: Program }, all: FnInfo[]): void {
+  const jsAsync = new Set((a.program?.js ?? []).filter((x) => x.async).map((x) => x.name));
   const calls = new Map<FnInfo, FnInfo[]>();
   for (const f of all) {
     const callees: FnInfo[] = [];
@@ -90,11 +96,9 @@ function propagateAsync(a: { functions: Map<string, FnInfo> }, all: FnInfo[]): v
       for (const e of stmtExprs(s, true)) {
         eachExpr(e, (x) => {
           if (x.kind !== 'call' || x.callee.kind !== 'var') return;
-          if (x.callee.name === 'wait_sec') direct = true;
-          else {
-            const target = resolveFn(a, f, x.callee.name);
-            if (target) callees.push(target);
-          }
+          const target = resolveFn(a, f, x.callee.name);
+          if (target) callees.push(target);
+          else if (ASYNC_NAMES.has(x.callee.name) || jsAsync.has(x.callee.name)) direct = true;
         });
       }
     });
@@ -144,7 +148,7 @@ export function analyze(program: Program): Analysis {
   const allFns: FnInfo[] = [];
   const functions = new Map<string, FnInfo>();
   for (const def of program.functions) functions.set(def.name, buildFn(def, null, allFns));
-  propagateAsync({ functions }, allFns);
+  propagateAsync({ functions, program }, allFns);
 
   const taken = new Set<string>();
   for (const f of functions.values()) if (!f.isComponent) taken.add(f.js);
@@ -160,6 +164,7 @@ export function analyze(program: Program): Analysis {
   const globals = new Map<string, ContainerInfo>();
   const tops: ContainerInfo[] = [];
 
+  const stateNames = new Set([...program.variables.map((v) => v.name), ...program.functions.map((f) => f.name), ...program.containers.map((c) => c.name)]);
   const make = (
     name: string,
     attributes: Attribute[],
@@ -170,7 +175,7 @@ export function analyze(program: Program): Analysis {
     loc: Loc,
   ): ContainerInfo => ({
     name,
-    attributes,
+    attributes: desugarAttributes(attributes, (n) => stateNames.has(n) || (fn?.def.params.includes(n) ?? false)),
     def,
     fn,
     component: '',

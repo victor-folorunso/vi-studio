@@ -5,14 +5,13 @@ import {
   BUILTINS,
   COLOR_ALIASES,
   COLOR_NAMES,
+  ARRANGE_WORDS,
   DIRECTIONS,
   FONTS,
   ICONS,
   KEYWORDS,
   SHAPES,
   SPECIAL_VALUES,
-  STYLE_KEYS,
-  TYPES,
   colorHex,
 } from '../vocab';
 import type { Hover, Position, ViDocument } from './index';
@@ -65,19 +64,19 @@ function wordDoc(name: string): string | null {
   if (COLOR_NAMES.includes(name)) {
     const hex = colorHex(name);
     const alias = COLOR_ALIASES[name];
-    return `**${name}** _(colour)_ ${hex}${alias ? ` (same as ${alias})` : ''}` + learn('attr-appearance');
+    return `**${name}** _(colour)_ ${hex}${alias ? ` (same as ${alias})` : ''}` + learn('colour-shape-images');
   }
   for (const [list, what] of [
     [SPECIAL_VALUES, 'value'],
     [SHAPES, 'shape'],
-    [TYPES, 'type'],
     [FONTS, 'font'],
     [DIRECTIONS, 'direction'],
+    [ARRANGE_WORDS, 'arrange'],
   ] as const) {
     const e = list.find((x) => x.name === name);
     if (e) return `**${name}** _(${what})_\n\n${e.doc}`;
   }
-  if (ICONS.includes(name)) return `**${name}** _(icon)_` + learn('attr-behavior');
+  if (ICONS.includes(name)) return `**${name}** _(icon)_` + learn('kinds');
   return null;
 }
 
@@ -99,16 +98,11 @@ function occMarkdown(st: DocState, t: SymbolTable, o: Occ): string | null {
       const a = SPLASH_BY_NAME.get(o.name);
       return a ? attrMarkdown(a, 'splash') + learn('config') : `**${o.name}** _(splash)_`;
     }
-    case 'styleKey': {
-      const k = STYLE_KEYS.find((x) => x.name === o.name);
-      return `**${o.name}** _(text style)_${k ? `\n\n${k.doc}` : ''}` + learn('attr-text');
-    }
     case 'value': {
       if (o.shade !== undefined && COLOR_NAMES.includes(o.name)) {
         const hex = colorHex(o.name, o.shade);
-        return `**${o.name}[${o.shade}]** _(colour)_ ${hex ?? '(no such shade)'}` + learn('attr-appearance');
+        return `**${o.name}[${o.shade}]** _(colour)_ ${hex ?? '(no such shade)'}` + learn('colour-shape-images');
       }
-      if (o.attr === 'id') return `**${o.name}** _(id)_`;
       return wordDoc(o.name) ?? `**${o.name}** _(value)_`;
     }
     case 'builtin': {
@@ -116,19 +110,14 @@ function occMarkdown(st: DocState, t: SymbolTable, o: Occ): string | null {
       return b ? code(b.signature) + `\n\n_built-in function_\n\n${b.doc}` + learn(BUILTIN_LESSON[b.name]) : null;
     }
     case 'method': {
-      if (o.name === 'id') return code('container.id(value)') + '\n\nThe container with this `id:`.' + learn('accessing-containers');
+      if (o.name === 'at') return code('container.at(x, y)') + '\n\nOne copy of a repeated container: `cell.at(1, 1)` (column, row, from 0) or `row.at(4)`.' + learn('repeat');
       const m = ARRAY_METHODS.find((x) => x.name === o.name);
       return m ? code(m.signature) + `\n\n_array method_\n\n${m.doc}` + learn('data') : `**${o.name}** _(method)_`;
     }
-    case 'instance': {
-      const m = /^X(\d+)Y(\d+)(?:Z(\d+))?$/.exec(o.name);
-      const where = m ? `column ${m[1]}, row ${m[2]}${m[3] ? `, layer ${m[3]}` : ''}` : '';
-      return code(`${o.owner?.name ?? '?'}.${o.name}`) + `\n\n_repeated instance_ (${where}, 0-based)` + learn('repeat-by');
-    }
     case 'children':
-      return `**children** _(of ${o.owner?.name ?? 'container'})_\n\nIts child containers, or its repeated instances.` + learn('accessing-containers');
+      return `**children** _(of ${o.owner?.name ?? 'container'})_\n\nIts child containers, or its repeated copies.` + learn('reaching-containers');
     case 'repeat':
-      return code('repeat_by.index') + '\n\nThe index (0-based, row by row) of the current repeated instance.' + learn('repeat-by');
+      return `**${o.name}** _(number)_\n\n${o.name === 'index' ? 'Which copy this is, from 0 (row by row in a grid).' : o.name === 'x' ? 'The column of this copy in a `repeat: columns, rows` grid, from 0.' : 'The row of this copy in a `repeat: columns, rows` grid, from 0.'}` + learn('repeat');
     case 'property':
       return `**${o.name}** _(property)_`;
     case 'unknown':

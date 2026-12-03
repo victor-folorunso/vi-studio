@@ -10,17 +10,19 @@ const src = [
   '  go_to(settings)',
   '  panel:',
   '    color: red',
-  '  panel.inner.text_content = "x"',
+  '  panel.inner.text = "x"',
   'other():',
   '  total = 5',
   '  return total',
   'main panel:',
-  '  children: [inner, settings]',
-  '  on_click: bump(count)',
+  '  children:',
+  '    inner',
+  '    settings',
+  '  on_tap: bump(count)',
   '  inner:',
-  '    text_content: "{count}"',
+  '    text: "{count}"',
   'settings:',
-  '  width: max',
+  '  size: max, auto',
 ].join('\n');
 
 describe('definition and references', () => {
@@ -34,14 +36,14 @@ describe('definition and references', () => {
     expect(def('n', 1).line).toBe(2);
     expect(def('total', 1)).toEqual(posLoc(src, 'total', 0));
     // parent.child resolves to the nested container
-    expect(def('inner', 0).line).toBe(15);
+    expect(def('inner', 0).line).toBe(17);
   });
 
   it('finds all references (with and without the declaration)', () => {
     const refs = S.getReferences(doc, posOf(src, 'count', 0, 1));
-    expect(refs.map((r) => r.range.line)).toEqual([1, 4, 4, 14, 16]);
+    expect(refs.map((r) => r.range.line)).toEqual([1, 4, 4, 16, 18]);
     const noDecl = S.getReferences(doc, posOf(src, 'count', 0, 1), false);
-    expect(noDecl.map((r) => r.range.line)).toEqual([4, 4, 14, 16]);
+    expect(noDecl.map((r) => r.range.line)).toEqual([4, 4, 16, 18]);
   });
 
   it('respects scope for locals', () => {
@@ -61,7 +63,7 @@ describe('definition and references', () => {
     const refs = S.getReferences(doc, posOf(src, 'panel', 2, 1));
     expect(refs.map((r) => r.range.line)).toEqual([6, 8, 12]);
     const settings = S.getReferences(doc, posOf(src, 'settings', 2, 1));
-    expect(settings.map((r) => r.range.line)).toEqual([5, 13, 17]);
+    expect(settings.map((r) => r.range.line)).toEqual([5, 15, 19]);
   });
 });
 
@@ -86,7 +88,7 @@ describe('rename', () => {
     const edits = S.getRenameEdits(doc, posOf(src, 'panel', 2, 1), 'card') as S.TextEdit[];
     const out = applyEdits(src, edits);
     expect(out).toContain('  card:\n    color: red');
-    expect(out).toContain('  card.inner.text_content');
+    expect(out).toContain('  card.inner.text');
     expect(out).toContain('main card:');
     expect(S.createDocument(out).diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
   });
@@ -95,8 +97,8 @@ describe('rename', () => {
     const doc = S.createDocument(src);
     const edits = S.getRenameEdits(doc, posOf(src, 'inner', 1, 1), 'body') as S.TextEdit[];
     const out = applyEdits(src, edits);
-    expect(out).toContain('panel.body.text_content');
-    expect(out).toContain('children: [body, settings]');
+    expect(out).toContain('panel.body.text');
+    expect(out).toContain('children:\n    body\n    settings');
     expect(out).toContain('  body:\n');
   });
 
@@ -111,7 +113,7 @@ describe('rename', () => {
   });
 
   it('renames functions, params and loop variables', () => {
-    const s = 'f(a):\n  for v in a:\n    g(v)\ng(x):\n  return x\nmain m:\n  on_click: f([1])\n';
+    const s = 'f(a):\n  for v in a:\n    g(v)\ng(x):\n  return x\nmain m:\n  on_tap: f([1])\n';
     const doc = S.createDocument(s);
     expect(applyEdits(s, S.getRenameEdits(doc, posOf(s, 'g', 1, 1), 'h') as S.TextEdit[])).toContain('    h(v)\nh(x):');
     expect(applyEdits(s, S.getRenameEdits(doc, posOf(s, 'v', 1, 1), 'w') as S.TextEdit[])).toContain('for w in a:\n    g(w)');
@@ -124,7 +126,7 @@ describe('rename', () => {
     expect(S.getRenameEdits(doc, at, 'my-name')).toHaveProperty('error');
     expect((S.getRenameEdits(doc, at, 'while') as { error: string }).error).toContain('keyword');
     expect((S.getRenameEdits(doc, at, 'other') as { error: string }).error).toContain('already used');
-    expect(S.getRenameEdits(doc, posOf(src, 'settings', 2, 1), 'width')).toHaveProperty('error');
+    expect(S.getRenameEdits(doc, posOf(src, 'settings', 2, 1), 'size')).toHaveProperty('error');
     expect(S.getRenameEdits(doc, posOf(src, 'total', 0, 1), 'count')).toHaveProperty('error');
   });
 
@@ -151,17 +153,17 @@ describe('document symbols', () => {
       '  inner():',
       '    return 1',
       'main root:',
-      '  children: [a, b]',
+      '  children:\n    a\n    b',
       'a:',
-      '  children: [local_one]',
+      '  children:\n    local_one',
       '  local_one:',
-      '    width: 1',
+      '    size: 1, auto',
       'b:',
-      '  width: 1',
+      '  size: 1, auto',
       'loose:',
-      '  width: 1',
+      '  size: 1, auto',
       'card(x):',
-      '  text_content: x',
+      '  text: x',
     ].join('\n');
     const syms = S.getDocumentSymbols(S.createDocument(s));
     const names = syms.map((x) => `${x.kind}:${x.name}`);
@@ -191,7 +193,7 @@ describe('document symbols', () => {
   });
 
   it('survives a broken file', () => {
-    const syms = S.getDocumentSymbols(S.createDocument('main a:\n  width: 1\nb:\n  colo\n'));
+    const syms = S.getDocumentSymbols(S.createDocument('main a:\n  size: 1, auto\nb:\n  colo\n'));
     expect(syms.map((x) => x.name)).toEqual(['a', 'b']);
   });
 });

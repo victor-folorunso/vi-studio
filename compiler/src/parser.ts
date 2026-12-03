@@ -1,13 +1,12 @@
 /**
  * Vi parser: Token[] → Program.
  *
- * Port of legacy vi_ide/parser.dart (top level, container bodies, statements),
- * with the 2027 additions from docs/ARCHITECTURE.md section 1:
+ * Top level, container bodies and statements:
  *  - `name: value` inside a function → AttributeStmt; `name:` / `a.b.c:` + block → ModifyContainerStmt
  *  - nested `child:` blocks in containers, `config:` with nested blocks
+ *  - `children:`, `on_…:`, `on_swipe:` and `on_hit:` blocks
  *  - `else if`, optional parentheses around conditions
  *  - duplicate attribute → keep the last; duplicate top-level name → error
- * Unlike the Dart parser, unexpected tokens are reported instead of skipped.
  * Expressions live in parse/expressions.ts.
  */
 import type { Token } from './token';
@@ -15,6 +14,14 @@ import type { Attribute, ContainerDef, Expr, FunctionDef, ImportDef, Loc, Progra
 import { ViError } from './diagnostics';
 import { describe, isName, span, tokLoc } from './parse/cursor';
 import { addAttribute, ExprParser, makeContainer } from './parse/expressions';
+
+/** Spacing attributes that take side words (`space_inside: 16, top 32`). */
+const SIDE_ATTRS = new Set(['space_inside', 'space_around']);
+const SIDES = new Set(['top', 'bottom', 'left', 'right']);
+/** Attributes whose words may be written without commas (`place: bottom right`). */
+const WORD_ATTRS = new Set(['arrange', 'place', 'text_style', 'image', 'move']);
+/** Words before a variable that say where it is kept. */
+const KEEP_WORDS = new Set(['saved', 'secret', 'cloud']);
 
 export function parse(tokens: Token[]): Program {
   return new Parser(tokens).parseProgram();
@@ -30,6 +37,8 @@ class Parser extends ExprParser {
   private readonly containerNames = new Map<string, ContainerDef>();
   private readonly functionNames = new Map<string, FunctionDef>();
   private readonly variableNames = new Map<string, Loc>();
+  /** Statements produced ahead of the one being parsed (on_swipe gives one per direction). */
+  private readonly extraStmts: Stmt[] = [];
 
   parseProgram(): Program {
     const program: Program = { imports: [], variables: [], functions: [], containers: [], main: null, config: null };
@@ -66,6 +75,8 @@ class Parser extends ExprParser {
         const body = this.parseContainerBlock(nameTok.value as string);
         this.addContainer(program, this.containerDef(nameTok.value as string, body, span(tokLoc(t), this.lastLoc()), tokLoc(nameTok)));
         program.main = nameTok.value as string;
+      } else if (t.type === 'identifier' && KEEP_WORDS.has(t.value as string) && this.peek(1).type === 'identifier') {
+        this.parseKeptVariable(program);
       } else if (t.type === 'identifier') {
         this.parseTopLevelName(program);
       } else if (t.type === 'indent') {
@@ -79,6 +90,36 @@ class Parser extends ExprParser {
   }
 
   // ── Top level ──────────────────────────────────────────
+
+  /** `saved best = 0`, `secret token = empty`, `cloud tasks = []`, `cloud tasks from todo_items = []`. */
+  private parseKeptVariable(program: Program): void {
+    const kw = this.next();
+    const keep = kw.value as 'saved' | 'secret' | 'cloud';
+    const nameTok = this.next();
+    const name = nameTok.value as string;
+    const nameLoc = tokLoc(nameTok);
+    let table: string | undefined;
+    if (this.atKeyword('from')) {
+      this.next();
+      const tt = this.peek();
+      if (keep !== 'cloud') this.errorAt(tt, `'from' names a table, so it only goes with 'cloud' variables`, 'parse/unexpected-token');
+      if (tt.type === 'identifier') table = this.next().value as string;
+      else if (tt.type === 'string') table = this.next().value as string;
+      else this.errorAt(tt, `Expected a table name after 'from', but found ${describe(tt)}`, 'parse/expected-name');
+    }
+    if (!this.at('assign')) {
+      this.errorAt(this.peek(), `Expected '=' and a starting value: ${keep} ${name} = …`, 'parse/expected-assign');
+    }
+    this.next();
+    const value = this.parseValueList();
+    this.endLine(`after the value of '${name}'`);
+    const prev = this.variableNames.get(name);
+    if (prev) throw new ViError(`Variable '${name}' is already defined on line ${prev.line}.`, nameLoc, 'parse/duplicate-variable');
+    this.variableNames.set(name, nameLoc);
+    const v: Program['variables'][number] = { name, value, loc: span(tokLoc(kw), value.loc), nameLoc, keep };
+    if (table) v.table = table;
+    program.variables.push(v);
+  }
 
   private parseTopLevelName(program: Program): void {
     const nameTok = this.next();
@@ -134,6 +175,9 @@ class Parser extends ExprParser {
       if (name === 'config') {
         if (program.config) throw new ViError(`'config' is already defined on line ${program.config.nameLoc.line}.`, nameLoc, 'parse/duplicate-config');
         program.config = def;
+      } else if (name === 'themes') {
+        if (program.themes) throw new ViError(`'themes' is already defined on line ${program.themes.nameLoc.line}.`, nameLoc, 'parse/duplicate-config');
+        program.themes = def;
       } else {
         this.addContainer(program, def);
       }
@@ -272,16 +316,239 @@ class Parser extends ExprParser {
         if (this.peek(k).type !== 'indent') {
           throw new ViError(`Missing value after '${attrName}:'`, span(tokLoc(t), this.lastLoc()), 'parse/missing-value');
         }
+        const special = this.parseBlockAttribute(t);
+        if (special) {
+          for (const a of special) addAttribute(body.attributes, a, body.duplicates);
+          continue;
+        }
         const nested = this.parseContainerBlock(attrName);
         body.children.push(this.containerDef(attrName, nested, span(tokLoc(t), this.lastLoc()), tokLoc(t)));
         continue;
       }
-      const value = this.parseValueList();
+      const value = this.parseAttributeValue(attrName);
       addAttribute(body.attributes, { name: attrName, value, loc: span(tokLoc(t), value.loc), nameLoc: tokLoc(t) }, body.duplicates);
       this.endLine(`after the value of '${attrName}'`);
     }
     if (this.at('dedent')) this.next();
     return body;
+  }
+
+  /**
+   * `children:`, `on_…:`, `on_swipe:` and `on_hit:` followed by an indented block (the
+   * current token is the newline after the ':'). Returns null for other names (a nested container).
+   */
+  private parseBlockAttribute(nameTok: Token): Attribute[] | null {
+    const name = nameTok.value as string;
+    const attr = (n: string, value: Expr): Attribute => ({ name: n, value, loc: span(tokLoc(nameTok), value.loc), nameLoc: tokLoc(nameTok) });
+    if (name === 'children') return [attr(name, this.parseChildrenBlock(nameTok))];
+    if (name === 'on_swipe') return this.parseSwipeBlock();
+    if (name === 'on_key') return [attr(name, this.parseKeyBlock(nameTok))];
+    if (name === 'on_hit') return [{ ...attr('on_collide', this.parseHitBlock(nameTok)), written: 'on_hit' }];
+    if (name.startsWith('on_')) return [attr(name, this.parseActionBlock(nameTok))];
+    return null;
+  }
+
+  /**
+   * The children of a container, one per line:
+   *     children:
+   *       title:            <- a new container defined here
+   *         text: "Hi"
+   *       footer            <- a container defined elsewhere
+   *       card(3)           <- a container that takes values
+   */
+  private parseChildrenBlock(nameTok: Token): Expr {
+    this.skipNewlines();
+    this.next(); // indent
+    const elements: Expr[] = [];
+    while (!this.at('dedent') && !this.at('eof')) {
+      if (this.at('newline')) {
+        this.next();
+        continue;
+      }
+      const t = this.peek();
+      if (isName(t) && this.peek(1).type === 'colon') {
+        this.next();
+        this.next();
+        if (!this.atLineEnd()) {
+          this.errorAt(this.peek(), `A child is written as '${t.value}:' with its attributes on the indented lines below`, 'parse/unexpected-token');
+        }
+        const body = this.parseContainerBlock(t.value as string);
+        const container = this.containerDef(t.value as string, body, span(tokLoc(t), this.lastLoc()), tokLoc(t));
+        elements.push({ kind: 'inline_container', container, loc: container.loc });
+        continue;
+      }
+      if (t.type === 'lbracket') this.errorAt(t, 'Children go one per line, without brackets', 'parse/children-inline');
+      elements.push(this.parseExpression());
+      this.endLine('after the child (one child per line)');
+    }
+    if (this.at('dedent')) this.next();
+    const loc = elements.length ? span(elements[0].loc, elements[elements.length - 1].loc) : tokLoc(nameTok);
+    return { kind: 'array', elements, loc };
+  }
+
+  /** `on_tap:` + indented statements. The current token is the newline after ':'. */
+  private parseActionBlock(nameTok: Token): Expr {
+    this.skipNewlines();
+    const body = this.parseBlock();
+    const loc = body.length ? span(body[0].loc, body[body.length - 1].loc) : tokLoc(nameTok);
+    return { kind: 'action', body, loc };
+  }
+
+  /** The value of `name: …` on the same line. */
+  private parseAttributeValue(name: string): Expr {
+    if (name === 'children') {
+      this.errorAt(this.peek(), "Children go one per line on the indented lines below 'children:'", 'parse/children-inline');
+    }
+    if (name.startsWith('on_')) return this.parseInlineAction();
+    if (SIDE_ATTRS.has(name)) return this.parseSides();
+    if (WORD_ATTRS.has(name)) return this.parseWords();
+    return this.parseValueList();
+  }
+
+  /** Words with or without commas: `arrange: column, bottom right`, `place: bottom right`. */
+  private parseWords(): Expr {
+    const parts: Expr[] = [this.parseExpression()];
+    for (;;) {
+      if (this.at('comma')) {
+        this.next();
+        parts.push(this.parseExpression());
+      } else if (this.peek().type === 'identifier' && this.peek().line === this.last.endLine) {
+        parts.push(this.parseExpression());
+      } else if (this.atKeyword('from') && this.peek().line === this.last.endLine) {
+        // move: away from player
+        const f = this.next();
+        parts.push({ kind: 'var', name: 'from', loc: tokLoc(f) });
+      } else break;
+    }
+    if (parts.length === 1) return parts[0]!;
+    return { kind: 'array', elements: parts, loc: span(parts[0]!.loc, parts[parts.length - 1]!.loc) };
+  }
+
+  /**
+   * Spacing with sides: `16`, `16, top 32`, `left right 20, top bottom 8`. A part with side
+   * words becomes a pair `"top bottom": 8`; a plain number means every side.
+   */
+  private parseSides(): Expr {
+    const parts: Expr[] = [];
+    for (;;) {
+      const sides: Token[] = [];
+      while (this.peek().type === 'identifier' && SIDES.has(this.peek().value as string) && this.peek(1).type !== 'comma' && !this.atLineEndAt(1)) {
+        sides.push(this.next());
+      }
+      const value = this.parseExpression();
+      parts.push(sides.length
+        ? { kind: 'kvpair', key: sides.map((s) => s.value).join(' '), value, loc: span(tokLoc(sides[0]!), value.loc) }
+        : value);
+      if (!this.at('comma')) break;
+      this.next();
+    }
+    if (parts.length === 1 && parts[0]!.kind !== 'kvpair') return parts[0]!;
+    return { kind: 'array', elements: parts, loc: span(parts[0]!.loc, parts[parts.length - 1]!.loc) };
+  }
+
+  private atLineEndAt(k: number): boolean {
+    const t = this.peek(k).type;
+    return t === 'newline' || t === 'eof' || t === 'dedent' || t === 'indent';
+  }
+
+  /**
+   * An event's value on the same line: a call or list of calls (`go_back()`), or one
+   * assignment (`count = count + 1`), which becomes an action.
+   */
+  private parseInlineAction(): Expr {
+    const value = this.parseValueList();
+    if (!this.at('assign')) return value;
+    if (value.kind !== 'var' && value.kind !== 'member' && value.kind !== 'index') {
+      throw new ViError("Can't assign to this. The left side of '=' must be a name, a field (a.b) or an item (a[i]).", value.loc, 'parse/invalid-assignment');
+    }
+    this.next();
+    const rhs = this.parseValueList();
+    const loc = span(value.loc, rhs.loc);
+    return { kind: 'action', body: [{ kind: 'assign', target: value, value: rhs, loc }], loc };
+  }
+
+  /** After a ':' that starts an action: the rest of the line, or an indented block. */
+  private parseActionAfterColon(nameTok: Token): Expr {
+    if (this.atLineEnd()) {
+      let k = 0;
+      while (this.peek(k).type === 'newline') k++;
+      if (this.peek(k).type !== 'indent') throw new ViError(`Missing action after '${nameTok.value}:'`, tokLoc(nameTok), 'parse/missing-value');
+      return this.parseActionBlock(nameTok);
+    }
+    const v = this.parseInlineAction();
+    this.endLine('after the action');
+    return v;
+  }
+
+  /** `on_key:` + lines `space: jump(player)` (one key per line) → [key: action, …]. */
+  private parseKeyBlock(nameTok: Token): Expr {
+    this.skipNewlines();
+    this.next(); // indent
+    const elements: Expr[] = [];
+    while (!this.at('dedent') && !this.at('eof')) {
+      if (this.at('newline')) {
+        this.next();
+        continue;
+      }
+      const t = this.peek();
+      if (t.value === undefined || t.value === null || this.peek(1).type !== 'colon') {
+        this.errorAt(t, `Expected a key and ':' in 'on_key' (e.g. space: jump(player)), but found ${describe(t)}`, 'parse/expected-attribute');
+      }
+      this.next();
+      this.next(); // :
+      const value = this.parseActionAfterColon(t);
+      elements.push({ kind: 'kvpair', key: String(t.value).toLowerCase(), value, loc: span(tokLoc(t), value.loc) });
+    }
+    if (this.at('dedent')) this.next();
+    const loc = elements.length ? span(elements[0]!.loc, elements[elements.length - 1]!.loc) : tokLoc(nameTok);
+    return { kind: 'array', elements, loc };
+  }
+
+  /** `on_swipe:` + lines `left: action` (left, right, up, down). */
+  private parseSwipeBlock(): Attribute[] {
+    this.skipNewlines();
+    this.next(); // indent
+    const out: Attribute[] = [];
+    while (!this.at('dedent') && !this.at('eof')) {
+      if (this.at('newline')) {
+        this.next();
+        continue;
+      }
+      const t = this.peek();
+      const dir = String(t.value);
+      if (!isName(t) || !['left', 'right', 'up', 'down'].includes(dir)) {
+        this.errorAt(t, `Expected left, right, up or down in 'on_swipe', but found ${describe(t)}`, 'parse/expected-attribute');
+      }
+      this.next();
+      this.expect('colon', `Expected ':' after '${dir}'`, 'parse/expected-colon');
+      const value = this.parseActionAfterColon(t);
+      out.push({ name: `on_swipe_${dir}`, value, loc: span(tokLoc(t), value.loc), nameLoc: tokLoc(t), written: 'on_swipe' });
+    }
+    if (this.at('dedent')) this.next();
+    return out;
+  }
+
+  /** `on_hit:` + lines `ball, wall: action` -> the on_collide rule list. */
+  private parseHitBlock(nameTok: Token): Expr {
+    this.skipNewlines();
+    this.next(); // indent
+    const elements: Expr[] = [];
+    while (!this.at('dedent') && !this.at('eof')) {
+      if (this.at('newline')) {
+        this.next();
+        continue;
+      }
+      const a = this.parseExpression();
+      this.expect('comma', "Expected ',' between the two containers, like 'ball, wall: bounce()'", 'parse/expected-comma');
+      const b = this.parseExpression();
+      const colon = this.expect('colon', "Expected ':' after the two containers, like 'ball, wall: bounce()'", 'parse/expected-colon');
+      const value = this.parseActionAfterColon(colon);
+      const key: Expr = { kind: 'array', elements: [a, b], loc: span(a.loc, b.loc) };
+      elements.push({ kind: 'kvpair', key, value, loc: span(a.loc, value.loc) });
+    }
+    if (this.at('dedent')) this.next();
+    const loc = elements.length ? span(elements[0].loc, elements[elements.length - 1].loc) : tokLoc(nameTok);
+    return { kind: 'array', elements, loc };
   }
 
   // ── Statements ─────────────────────────────────────────
@@ -295,7 +562,8 @@ class Parser extends ExprParser {
         this.next();
         continue;
       }
-      stmts.push(this.parseStatement());
+      const st = this.parseStatement();
+      stmts.push(...this.extraStmts.splice(0), st);
     }
     if (this.at('dedent')) this.next();
     return stmts;
@@ -422,6 +690,15 @@ class Parser extends ExprParser {
       if (this.peek(k).type !== 'indent') {
         throw new ViError(`Missing value after '${text}:'`, span(target.loc, tokLoc(colon)), 'parse/missing-value');
       }
+      if (target.kind === 'var') {
+        const special = this.parseBlockAttribute(first);
+        if (special) {
+          // on_swipe gives several attributes: all but the last become their own statements
+          const stmts = special.map((attribute): Stmt => ({ kind: 'attribute', attribute, loc: attribute.loc }));
+          this.extraStmts.push(...stmts.slice(0, -1));
+          return stmts[stmts.length - 1];
+        }
+      }
       this.skipNewlines();
       const attributes = this.parseModifyBlock(text);
       return { kind: 'modify_container', target, attributes, loc: span(target.loc, this.lastLoc()) };
@@ -434,7 +711,7 @@ class Parser extends ExprParser {
         'parse/expected-block',
       );
     }
-    const value = this.parseValueList();
+    const value = this.parseAttributeValue(target.name);
     this.endLine(`after the value of '${text}'`);
     const attribute: Attribute = { name: target.name, value, loc: span(target.loc, value.loc), nameLoc: target.loc };
     return { kind: 'attribute', attribute, loc: attribute.loc };
@@ -458,7 +735,7 @@ class Parser extends ExprParser {
       if (this.atLineEnd()) {
         throw new ViError(`Missing value after '${t.value}:'`, span(tokLoc(t), this.lastLoc()), 'parse/missing-value');
       }
-      const value = this.parseValueList();
+      const value = this.parseAttributeValue(t.value as string);
       addAttribute(attributes, { name: t.value as string, value, loc: span(tokLoc(t), value.loc), nameLoc: tokLoc(t) });
       this.endLine(`after the value of '${t.value}'`);
     }

@@ -44,8 +44,16 @@ export function state<T extends object>(initial: T): T {
 const warned = new Set<string>();
 
 /** console.warn once per key, so a bad value in a re-rendering container does not spam. */
+const warnListeners = new Set<(message: string) => void>();
+/** Vi Studio's preview passes warnings on to Studio's Output panel. */
+export function onWarn(l: (message: string) => void): () => void {
+  warnListeners.add(l);
+  return () => { warnListeners.delete(l); };
+}
+
 export function warnOnce(key: string, message: string): void {
   if (warned.has(key)) return;
   warned.add(key);
   console.warn(`[vi] ${message}`);
+  for (const l of warnListeners) l(message);
 }

@@ -21,24 +21,24 @@ describe('createDocument', () => {
   });
 
   it('keeps a recovered program when a line is broken', () => {
-    const doc = S.createDocument('x = 1\nmain a:\n  colo\n  width: 5\nb:\n  height: 3\n');
+    const doc = S.createDocument('x = 1\nmain a:\n  colo\n  size: 5, auto\nb:\n  size: auto, 3\n');
     expect(doc.program).toBeNull();
     expect(doc.diagnostics[0].code).toBe('parse/expected-colon');
     const st = state(doc);
     expect(st.parsed).toBe(false);
     expect(st.program.containers.map((c) => c.name)).toEqual(['a', 'b']);
-    expect(st.program.containers[0].attributes.map((a) => a.name)).toEqual(['width']);
+    expect(st.program.containers[0].attributes.map((a) => a.name)).toEqual(['size']);
     expect(st.blanked.has(3)).toBe(true);
   });
 
   it('recovers from an unclosed bracket and an unclosed string', () => {
-    const doc = S.createDocument('main a:\n  children: [b, \n  width: 5\nb:\n  text_content: "hi\n');
+    const doc = S.createDocument('main a:\n  children: [b, \n  size: 5, auto\nb:\n  text: "hi\n');
     const st = state(doc);
     expect(st.program.containers.map((c) => c.name)).toEqual(['a', 'b']);
   });
 
   it('recovers a broken header by dropping its block', () => {
-    const doc = S.createDocument('main a:\n  width: 1\nbroken(:\n  x = 1\nc:\n  width: 2\n');
+    const doc = S.createDocument('main a:\n  size: 1, auto\nbroken(:\n  x = 1\nc:\n  size: 2, auto\n');
     expect(state(doc).program.containers.map((c) => c.name)).toEqual(['a', 'c']);
   });
 
@@ -68,15 +68,15 @@ describe('createDocument', () => {
 
 describe('tolerant scanner', () => {
   it('ends an unclosed string at the end of its line', () => {
-    const s = scan('a:\n  text_content: "hi\n  width: 3\n');
+    const s = scan('a:\n  text: "hi\n  size: 3, auto\n');
     const str = s.tokens.find((t) => t.type === 'string')!;
     expect(str.open).toBe(true);
     expect(str.endLine).toBe(2);
-    expect(s.tokens.some((t) => t.text === 'width' && t.line === 3)).toBe(true);
+    expect(s.tokens.some((t) => t.text === 'size' && t.line === 3)).toBe(true);
   });
 
   it('continues a string onto deeper-indented lines', () => {
-    const s = scan('a:\n  text_content: "one\n    two"\n  width: 3\n');
+    const s = scan('a:\n  text: "one\n    two"\n  size: 3, auto\n');
     const str = s.tokens.find((t) => t.type === 'string')!;
     expect(str.open).toBeFalsy();
     expect(str.endLine).toBe(3);
@@ -84,7 +84,7 @@ describe('tolerant scanner', () => {
   });
 
   it('drops an unclosed bracket at a dedent', () => {
-    const s = scan('a:\n  children: [b,\n  width: 3\n');
+    const s = scan('a:\n  children: [b,\n  size: 3, auto\n');
     expect(s.info[3].inBracket).toBe(false);
     expect(s.info[3].logicalStart).toBe(3);
   });

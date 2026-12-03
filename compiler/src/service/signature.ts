@@ -75,7 +75,7 @@ export function signatureHelp(doc: ViDocument, pos: Position): SignatureHelp | n
   const name = callee.text;
   let sig: SignatureHelp['signatures'][number] | null = null;
   if (isMethod) {
-    if (name === 'id') sig = { label: 'id(value)', documentation: 'The container with this `id:`.', parameters: [{ label: 'value' }] };
+    if (name === 'at') sig = { label: 'at(x, y)', documentation: 'One copy of a repeated container: column x and row y, from 0 (or just its number in a list).', parameters: [{ label: 'x' }, { label: 'y' }] };
     else {
       const m = ARRAY_METHODS.find((x) => x.name === name);
       if (m) sig = { label: m.signature, documentation: m.doc, parameters: m.params.map((p) => ({ label: p })) };

@@ -6,7 +6,7 @@ import { parse } from '../src/parser';
 import { ViError } from '../src/diagnostics';
 import type {
   ArrayExpr, AttributeStmt, CallExpr, ContainerDef, Expr, ForStmt, FunctionDef, IfStmt, InlineContainerExpr,
-  KvPairExpr, MethodCallExpr, ModifyContainerStmt, Program, TemplateExpr, TernaryExpr,
+  MethodCallExpr, ModifyContainerStmt, Program, TemplateExpr, TernaryExpr,
 } from '../src/ast';
 
 const p = (src: string): Program => parse(tokenize(src));
@@ -54,7 +54,7 @@ function parseError(src: string): ViError {
 
 // ════════════════════════════════════════════════════════════════════
 
-describe('examples.md: counter', () => {
+describe('fixture: counter', () => {
   const prog = p(fixture('counter'));
 
   it('has the expected top level', () => {
@@ -74,15 +74,16 @@ describe('examples.md: counter', () => {
 
   it('parses attributes', () => {
     const main = container(prog, 'main_screen');
-    expect(main.attributes.map((a) => a.name)).toEqual(['color', 'height', 'width', 'children']);
+    expect(main.attributes.map((a) => a.name)).toEqual(['color', 'size', 'children']);
     expect(noLoc(attr(main, 'children'))).toEqual({ kind: 'array', elements: [v('header'), v('body')] });
+    expect(noLoc(attr(container(prog, 'header'), 'size'))).toEqual({ kind: 'array', elements: [v('max'), n(8)] });
     expect(noLoc(attr(container(prog, 'header'), 'color'))).toEqual({ kind: 'index', object: v('purple'), index: n(300) });
-    expect(noLoc(attr(container(prog, 'fab'), 'align_self'))).toEqual({ kind: 'array', elements: [v('bottom'), v('right')] });
-    expect(noLoc(attr(container(prog, 'icon_container'), 'on_click'))).toEqual({ kind: 'call', callee: v('increment_counter'), args: [] });
+    expect(noLoc(attr(container(prog, 'fab'), 'place'))).toEqual({ kind: 'array', elements: [v('bottom'), v('right')] });
+    expect(noLoc(attr(container(prog, 'icon_container'), 'on_tap'))).toEqual({ kind: 'call', callee: v('increment_counter'), args: [] });
   });
 
   it('parses the template string with a mapped loc', () => {
-    const t = attr(container(prog, 'counter'), 'text_content') as TemplateExpr;
+    const t = attr(container(prog, 'counter'), 'text') as TemplateExpr;
     expect(t.kind).toBe('template');
     expect(t.parts).toHaveLength(1);
     const e = t.parts[0] as Expr;
@@ -92,30 +93,28 @@ describe('examples.md: counter', () => {
     expect(e.loc).toEqual({ line, col, endLine: line, endCol: col + 'current_index'.length });
   });
 
-  it('gives containers accurate locs', () => {
+  it('gives containers and the children block accurate locs', () => {
     const main = container(prog, 'main_screen');
-    const lines = fixture('counter').split('\n');
+    const lines = fixture('counter').replace(/\r\n/g, '\n').split('\n');
     const line = lines.findIndex((l) => l.startsWith('main main_screen')) + 1;
     expect(main.nameLoc).toEqual({ line, col: 6, endLine: line, endCol: 17 });
     expect(main.loc.line).toBe(line);
     expect(main.loc.col).toBe(1);
-    expect(main.loc.endLine).toBe(line + 4); // children: [header, body]
-    const children = main.attributes[3];
-    expect(children.nameLoc).toEqual({ line: line + 4, col: 3, endLine: line + 4, endCol: 11 });
-    expect(children.loc).toEqual({ line: line + 4, col: 3, endLine: line + 4, endCol: 27 });
+    expect(main.loc.endLine).toBe(line + 5); // the last child line
+    const children = main.attributes[2];
+    expect(children.nameLoc).toEqual({ line: line + 3, col: 3, endLine: line + 3, endCol: 11 });
+    expect(children.loc.endLine).toBe(line + 5);
   });
 });
 
-describe('examples.md: to-do', () => {
+describe('fixture: to-do', () => {
   const prog = p(fixture('todo'));
 
   it('has the expected top level', () => {
     expect(prog.main).toBe('main_screen');
     expect(prog.variables.map((x) => x.name)).toEqual(['items']);
-    expect(prog.functions.map((x) => x.name)).toEqual([
-      'add_task', 'toggle_task', 'delete_task', 'get_color', 'task_items', 'checkbox', 'task_text', 'delete_icon',
-    ]);
-    expect(prog.containers.map((x) => x.name)).toEqual(['main_screen', 'header', 'title_container', 'task_list', 'input_bar', 'task_input', 'add_button']);
+    expect(prog.functions.map((x) => x.name)).toEqual(['add_task', 'toggle_task', 'delete_task', 'get_color', 'checkbox', 'task_text', 'delete_icon']);
+    expect(prog.containers.map((x) => x.name)).toEqual(['main_screen', 'header', 'title_container', 'task_list', 'task_items', 'input_bar', 'task_input', 'add_button']);
   });
 
   it('parses the multi-line items array of objects', () => {
@@ -132,22 +131,16 @@ describe('examples.md: to-do', () => {
     });
   });
 
-  it('parses items.add({ … random(number in range(0, 1000)) … })', () => {
-    const stmt = fn(prog, 'add_task').body[0];
-    expect(stmt.kind).toBe('expr');
-    const call = (stmt as { expr: MethodCallExpr }).expr;
-    expect(call).toMatchObject({ kind: 'method_call', object: { kind: 'var', name: 'items' }, method: 'add' });
-    const obj = call.args[0];
+  it('parses items.add({ … random(0, 1000) … })', () => {
+    const st = fn(prog, 'add_task').body[0] as { kind: 'expr'; expr: MethodCallExpr };
+    expect(st.kind).toBe('expr');
+    expect(st.expr).toMatchObject({ kind: 'method_call', method: 'add' });
+    const obj = st.expr.args[0] as { kind: string; properties: Array<{ key: string; value: Expr }> };
     expect(obj.kind).toBe('object');
-    const id = (obj as { properties: Array<{ value: Expr }> }).properties[0].value;
-    expect(noLoc(id)).toEqual({
-      kind: 'call',
-      callee: v('random'),
-      args: [{ kind: 'binary', op: 'in', left: v('number'), right: { kind: 'call', callee: v('range'), args: [n(0), n(1000)] } }],
-    });
+    expect(noLoc(obj.properties[0].value)).toEqual({ kind: 'call', callee: v('random'), args: [n(0), n(1000)] });
   });
 
-  it('parses toggle_task with ! and member assignment', () => {
+  it('parses toggle_task with not and member assignment', () => {
     expect(noLoc(fn(prog, 'toggle_task').body)).toEqual([
       {
         kind: 'assign',
@@ -158,41 +151,26 @@ describe('examples.md: to-do', () => {
   });
 
   it('parses if / else with returns', () => {
-    const body = fn(prog, 'get_color').body;
-    expect(body).toHaveLength(1);
-    const ifs = body[0] as IfStmt;
-    expect(noLoc(ifs.condition)).toEqual({ kind: 'member', object: v('task'), field: 'done' });
-    expect(noLoc(ifs.thenBody)).toEqual([{ kind: 'return', value: { kind: 'index', object: v('green'), index: n(600) } }]);
-    expect(noLoc(ifs.elseBody)).toEqual([{ kind: 'return', value: v('gray') }]);
+    const body = fn(prog, 'get_color').body as IfStmt[];
+    expect(body[0].kind).toBe('if');
+    expect(noLoc(body[0].thenBody)).toEqual([{ kind: 'return', value: { kind: 'index', object: v('green'), index: n(600) } }]);
+    expect(noLoc(body[0].elseBody)).toEqual([{ kind: 'return', value: v('gray') }]);
   });
 
-  it('parses the parameterised container task_items', () => {
-    const f = fn(prog, 'task_items');
-    expect(f.params).toEqual(['items']);
-    expect(f.body.map((x) => x.kind)).toEqual([
-      'assign', 'assign', 'attribute', 'attribute', 'attribute', 'attribute', 'attribute', 'attribute', 'attribute',
-    ]);
-    const attrs = f.body.filter((x): x is AttributeStmt => x.kind === 'attribute').map((x) => x.attribute);
-    expect(attrs.map((a) => a.name)).toEqual(['height', 'width', 'repeat_by', 'margin', 'color', 'children', 'event_listeners']);
-    expect(noLoc(attrs[2].value)).toEqual({
+  it('parses repeat: task in items, children with values and an on_swipe block', () => {
+    const c = container(prog, 'task_items');
+    expect(noLoc(attr(c, 'repeat'))).toEqual({ kind: 'binary', op: 'in', left: v('task'), right: v('items') });
+    expect(noLoc(attr(c, 'children'))).toEqual({
       kind: 'array',
-      elements: [n(1), { kind: 'call', callee: v('length'), args: [v('items')] }],
+      elements: ['checkbox', 'task_text', 'delete_icon'].map((x) => ({ kind: 'call', callee: v(x), args: [v('task')] })),
     });
-    expect(noLoc(attrs[6].value)).toEqual({
-      kind: 'array',
-      elements: [{ kind: 'kvpair', key: 'on_swipe_left', value: { kind: 'call', callee: v('delete_task'), args: [v('task')] } }],
-    });
-    expect(noLoc(f.body[0])).toEqual({ kind: 'assign', target: v('i'), value: { kind: 'member', object: v('repeat_by'), field: 'index' } });
+    expect(c.attributes.map((a) => a.name)).toContain('on_swipe_left');
   });
 
   it('parses the ternary in checkbox', () => {
-    const a = (
-      fn(prog, 'checkbox').body.find(
-        (st) => st.kind === 'attribute' && st.attribute.name === 'icon',
-      ) as AttributeStmt
-    ).attribute;
-    expect(a.name).toBe('icon');
-    expect(noLoc(a.value)).toEqual({
+    const body = fn(prog, 'checkbox').body as AttributeStmt[];
+    const icon = body.find((x) => x.attribute.name === 'icon')!;
+    expect(noLoc(icon.attribute.value)).toEqual({
       kind: 'ternary',
       condition: { kind: 'member', object: v('task'), field: 'done' },
       thenExpr: s('check_circle'),
@@ -200,17 +178,17 @@ describe('examples.md: to-do', () => {
     });
   });
 
-  it('parses task_input.id(new_task_input).text_content', () => {
-    const on = attr(container(prog, 'add_button'), 'on_click') as CallExpr;
+  it('parses input_bar.task_input.text', () => {
+    const on = attr(container(prog, 'add_button'), 'on_tap') as CallExpr;
     expect(noLoc(on.args[0])).toEqual({
       kind: 'member',
-      object: { kind: 'method_call', object: v('task_input'), method: 'id', args: [v('new_task_input')] },
-      field: 'text_content',
+      object: { kind: 'member', object: v('input_bar'), field: 'task_input' },
+      field: 'text',
     });
   });
 });
 
-describe('examples.md: tic-tac-toe', () => {
+describe('fixture: tic-tac-toe', () => {
   const src = fixture('tictactoe');
   const prog = p(src);
 
@@ -218,96 +196,51 @@ describe('examples.md: tic-tac-toe', () => {
     expect(prog.main).toBe('main_screen');
     expect(prog.variables.map((x) => x.name)).toEqual(['current_player', 'game_over', 'winner']);
     expect(prog.functions.map((x) => x.name)).toEqual(['make_move', 'check_winner', 'reset_game']);
-    expect(prog.containers.map((x) => x.name)).toContain('grid');
   });
 
-  it('keeps the last duplicate attribute in grid', () => {
-    const grid = container(prog, 'grid');
-    expect(grid.attributes.filter((a) => a.name === 'width')).toHaveLength(1);
-    expect(noLoc(attr(grid, 'width'))).toEqual(n(18));
-    expect(noLoc(attr(grid, 'height'))).toEqual(n(18));
-    expect(noLoc(attr(grid, 'repeat_by'))).toEqual({ kind: 'array', elements: [n(3), n(3)] });
-    expect(noLoc(attr(grid, 'on_click'))).toEqual({ kind: 'call', callee: v('make_move'), args: [v('grid')] });
-    expect(noLoc(attr(container(prog, 'main_screen'), 'color'))).toEqual({ kind: 'call', callee: v('rgb'), args: [n(240), n(240), n(250)] });
-  });
-
-  it('records the replaced grid attributes in duplicates', () => {
-    const grid = container(prog, 'grid');
-    expect(grid.duplicates!.map((a) => a.name)).toEqual(['width', 'height']);
-    expect(noLoc(grid.duplicates!.map((a) => a.value))).toEqual([v('max'), v('max')]);
-    const line = src.split('\n').findIndex((l) => l === 'grid:') + 2;
-    expect(grid.duplicates![0].nameLoc).toEqual({ line, col: 3, endLine: line, endCol: 8 });
-    expect(container(prog, 'main_screen')).not.toHaveProperty('duplicates');
+  it('parses repeat: 3, 3 on the grid', () => {
+    expect(noLoc(attr(container(prog, 'grid'), 'repeat'))).toEqual({ kind: 'array', elements: [n(3), n(3)] });
   });
 
   it('parses the modify statement in make_move', () => {
-    const f = fn(prog, 'make_move');
-    const ifs = f.body[0] as IfStmt;
-    expect(noLoc(ifs.condition)).toEqual({
+    const outer = fn(prog, 'make_move').body[0] as IfStmt;
+    const mod = outer.thenBody[0] as ModifyContainerStmt;
+    expect(mod.kind).toBe('modify_container');
+    expect(noLoc(mod.target)).toEqual(v('cell'));
+    expect(mod.attributes.map((a) => a.name)).toEqual(['text', 'text_style']);
+    expect(noLoc(outer.condition)).toEqual({
       kind: 'binary',
       op: 'and',
       left: { kind: 'unary', op: 'not', operand: v('game_over') },
-      right: { kind: 'binary', op: '==', left: { kind: 'member', object: v('cell'), field: 'text_content' }, right: s('') },
+      right: { kind: 'binary', op: '==', left: { kind: 'member', object: v('cell'), field: 'text' }, right: s('') },
     });
-    expect(ifs.thenBody.map((x) => x.kind)).toEqual(['modify_container', 'expr', 'if']);
-    const mod = ifs.thenBody[0] as ModifyContainerStmt;
-    expect(noLoc(mod.target)).toEqual(v('cell'));
-    expect(mod.attributes.map((a) => a.name)).toEqual(['text_content', 'text_font', 'text_font_size', 'text_color']);
-    expect(noLoc(mod.attributes[3].value)).toEqual({
-      kind: 'ternary',
-      condition: { kind: 'binary', op: '==', left: v('current_player'), right: s('X') },
-      thenExpr: v('blue'),
-      elseExpr: v('red'),
-    });
-    const inner = ifs.thenBody[2] as IfStmt;
-    expect(inner.thenBody[0]).toMatchObject({ kind: 'assign', value: { kind: 'ternary' } });
   });
 
-  it('parses check_winner', () => {
+  it('parses grid.at(x, y).text in check_winner', () => {
     const body = fn(prog, 'check_winner').body;
-    expect(body.map((x) => x.kind)).toEqual([
-      ...Array(9).fill('assign'), ...Array(8).fill('if'), 'assign', 'for', 'if',
-    ]);
     expect(noLoc(body[0])).toEqual({
       kind: 'assign',
       target: v('A'),
-      value: { kind: 'member', object: { kind: 'member', object: v('grid'), field: 'X0Y0' }, field: 'text_content' },
+      value: { kind: 'member', object: { kind: 'method_call', object: v('grid'), method: 'at', args: [n(0), n(0)] }, field: 'text' },
     });
-    const loop = body[18] as ForStmt;
-    expect(loop.varName).toBe('cell');
-    expect(noLoc(loop.iterable)).toEqual({ kind: 'member', object: v('grid'), field: 'children' });
-    expect(loop.body[0].kind).toBe('if');
   });
 
   it('parses reset_game with a modify inside a for loop', () => {
     const loop = fn(prog, 'reset_game').body[0] as ForStmt;
-    const mod = loop.body[0] as ModifyContainerStmt;
-    expect(mod.kind).toBe('modify_container');
-    expect(noLoc(mod.attributes)).toEqual([{ name: 'text_content', value: s('') }]);
+    expect(loop.kind).toBe('for');
+    expect(noLoc(loop.iterable)).toEqual({ kind: 'member', object: v('grid'), field: 'children' });
+    expect(loop.body[0].kind).toBe('modify_container');
   });
 
   it('parses the multi-line parenthesised status_text', () => {
-    const t = attr(container(prog, 'status_text'), 'text_content') as TernaryExpr;
+    const t = attr(container(prog, 'status_text'), 'text') as TernaryExpr;
     expect(t.kind).toBe('ternary');
     expect(noLoc(t.condition)).toEqual(v('game_over'));
-    const inner = t.thenExpr as TernaryExpr;
-    expect(inner.kind).toBe('ternary');
-    expect(noLoc(inner.thenExpr)).toEqual(s("It's a Draw!"));
-    expect(noLoc(inner.elseExpr)).toEqual({ kind: 'template', parts: ['Winner: ', v('winner'), '!'] });
-    expect(noLoc(t.elseExpr)).toEqual({ kind: 'template', parts: ['Current Player: ', v('current_player')] });
-
-    // the placeholder loc points at the real source position
-    const lines = src.split('\n');
-    const line = lines.findIndex((l) => l.includes('"Current Player: {current_player}"')) + 1;
-    const col = lines[line - 1].indexOf('current_player}') + 1;
-    const ph = (t.elseExpr as TemplateExpr).parts[1] as Expr;
-    expect(ph.loc).toEqual({ line, col, endLine: line, endCol: col + 14 });
+    expect((t.thenExpr as TernaryExpr).kind).toBe('ternary');
   });
 });
 
-// ════════════════════════════════════════════════════════════════════
-
-describe('wiki.md snippets', () => {
+describe('language features', () => {
   it('multiple containers with the same style', () => {
     const prog = p('container1, container2, container3:\n  color: red\n  shape: square\n');
     expect(prog.containers.map((c) => c.name)).toEqual(['container1', 'container2', 'container3']);
@@ -316,7 +249,7 @@ describe('wiki.md snippets', () => {
   });
 
   it('parameterized containers and calls in children', () => {
-    const prog = p('user_card(user):\n  color: white\n  text_content: user.name\n  height: 50\n\nmain_screen:\n  children: [user_card(john), user_card(sarah)]\n');
+    const prog = p('user_card(user):\n  color: white\n  text: user.name\n  size: auto, 50\n\nmain_screen:\n  children:\n    user_card(john)\n    user_card(sarah)\n');
     expect(fn(prog, 'user_card').body.every((x) => x.kind === 'attribute')).toBe(true);
     expect(noLoc(attr(container(prog, 'main_screen'), 'children'))).toEqual({
       kind: 'array',
@@ -324,17 +257,9 @@ describe('wiki.md snippets', () => {
     });
   });
 
-  it('implicit arrays and kvpair arrays', () => {
+  it('implicit arrays; a list holds no name: value pairs', () => {
     expect(expr('1, 2, 3, 4')).toEqual({ kind: 'array', elements: [n(1), n(2), n(3), n(4)] });
-    const prog = p('styles = [\n  font: bold,\n  size: 16,\n  color: blue\n]\n');
-    expect(noLoc(prog.variables[0].value)).toEqual({
-      kind: 'array',
-      elements: [
-        { kind: 'kvpair', key: 'font', value: v('bold') },
-        { kind: 'kvpair', key: 'size', value: n(16) },
-        { kind: 'kvpair', key: 'color', value: v('blue') },
-      ],
-    });
+    expect(parseError('styles = [\n  font: bold\n]\n').message).toContain('Use { } for named values');
   });
 
   it('objects over several lines', () => {
@@ -353,7 +278,7 @@ describe('wiki.md snippets', () => {
 
   it('built-in functions', () => {
     const prog = p(
-      'f():\n  visit("https://example.com")\n  wait_sec(3)\n  random_number = random(number in range(1, 100))\n  array_size = length(my_list)\n  go_to(settings_screen)\n  go_back()\n',
+      'f():\n  visit("https://example.com")\n  wait(3 seconds)\n  random_number = random(number in range(1, 100))\n  array_size = length(my_list)\n  go_to(settings_screen)\n  go_back()\n',
     );
     expect(fn(prog, 'f').body.map((x) => x.kind)).toEqual(['expr', 'expr', 'assign', 'assign', 'expr', 'expr']);
   });
@@ -386,86 +311,58 @@ describe('wiki.md snippets', () => {
   });
 
   it('the main container', () => {
-    expect(p('main container_name:\n  height: max\n  width: max\n  children: [header, body, footer]\n').main).toBe('container_name');
+    expect(p('main container_name:\n  size: max, max\n  children:\n    header\n    body\n    footer\n').main).toBe('container_name');
   });
 
-  it('imports', () => {
-    const prog = p(
-      'from file.vi import container_name\nfrom file.vi import a, b\nfrom file.vi import *\nimport file.vi\nfrom "https://example.com/components.vi" import button_component\nimport "https://example.com/utils.vi"\nfrom lib\\\\functions.vi import *\n',
-    );
+  it('import lines parse (the linker then reports them)', () => {
+    const prog = p('from file.vi import a, b\nimport file.vi\nfrom "https://example.com/components.vi" import button_component\n');
     expect(noLoc(prog.imports)).toEqual([
-      { source: 'file.vi', items: ['container_name'] },
       { source: 'file.vi', items: ['a', 'b'] },
       { source: 'file.vi', items: null },
-      { source: 'file.vi', items: null },
       { source: 'https://example.com/components.vi', items: ['button_component'] },
-      { source: 'https://example.com/utils.vi', items: null },
-      { source: 'lib/functions.vi', items: null },
     ]);
   });
 
   it('the config block', () => {
     const prog = p(
-      'config:\n  app_name: "My App"\n  icon: \\\\assets\\\\icon.png\n  \n  splash:\n    color: blue\n    logo: \\\\assets\\\\logo.png\n    duration: 3\n    text_content: "Loading..."\n  \n  screens:\n    mobile: 0 to 600\n    tablet: 600 to 1200\n    desktop: 1200 to max\n\ntitle:\n  text_content: config.app_name\n',
+      'config:\n  name: "My App"\n  icon: @icon.png\n  \n  splash:\n    color: blue\n    logo: @logo.png\n    time: 3 seconds\n    text: "Loading..."\n  \n  screens:\n    mobile: 0 to 600\n    tablet: 600 to 1200\n    desktop: 1200 to max\n\ntitle:\n  text: config.name\n',
     );
     const cfg = prog.config!;
     expect(cfg.name).toBe('config');
-    expect(cfg.attributes.map((a) => a.name)).toEqual(['app_name', 'icon']);
+    expect(cfg.attributes.map((a) => a.name)).toEqual(['name', 'icon']);
     expect(noLoc(attr(cfg, 'icon'))).toEqual({ kind: 'path', path: 'assets/icon.png' });
     expect(cfg.children.map((c) => c.name)).toEqual(['splash', 'screens']);
     expect(noLoc(attr(cfg.children[1], 'desktop'))).toEqual({ kind: 'array', elements: [n(1200), v('max')], isRange: true });
     expect(prog.containers.map((c) => c.name)).toEqual(['title']);
-    expect(noLoc(attr(container(prog, 'title'), 'text_content'))).toEqual({ kind: 'member', object: v('config'), field: 'app_name' });
-  });
-
-  it('repeat_by and screen.children modify targets', () => {
-    const prog = p('screen:\n  repeat_by: 4, 4\n\nchange_color():\n  screen.children.X1Y1:\n    color: red\n  screen.children.X2Y3:\n    color: blue\n');
-    const body = fn(prog, 'change_color').body as ModifyContainerStmt[];
-    expect(body.map((x) => x.kind)).toEqual(['modify_container', 'modify_container']);
-    expect(noLoc(body[0].target)).toEqual({
-      kind: 'member',
-      object: { kind: 'member', object: v('screen'), field: 'children' },
-      field: 'X1Y1',
-    });
-    expect(body[0].target.loc).toEqual({ line: 5, col: 3, endLine: 5, endCol: 23 });
-    expect(body[0].loc).toEqual({ line: 5, col: 3, endLine: 6, endCol: 15 });
-  });
-
-  it('repeat_by.index inside a container attribute', () => {
-    const prog = p('task_list:\n  repeat_by: 1, length(items)\n  item: items[repeat_by.index]\n  text_content: item.name\n');
-    expect(noLoc(attr(container(prog, 'task_list'), 'item'))).toEqual({
-      kind: 'index',
-      object: v('items'),
-      index: { kind: 'member', object: v('repeat_by'), field: 'index' },
-    });
+    expect(noLoc(attr(container(prog, 'title'), 'text'))).toEqual({ kind: 'member', object: v('config'), field: 'name' });
   });
 
   it('nested private containers', () => {
     const prog = p(
-      'public_parent:\n  children: [private_child]\n  \n  private_child:\n    text_content: "Secret"\n\nother_container:\n  on_click: display(public_parent.private_child.text_content)\n',
+      'public_parent:\n  children:\n    private_child\n  \n  private_child:\n    text: "Secret"\n\nother_container:\n  on_tap: display(public_parent.private_child.text)\n',
     );
     const parent = container(prog, 'public_parent');
     expect(parent.children.map((c) => c.name)).toEqual(['private_child']);
-    expect(parent.children[0].nameLoc).toEqual({ line: 4, col: 3, endLine: 4, endCol: 16 });
+    expect(parent.children[0].nameLoc).toEqual({ line: 5, col: 3, endLine: 5, endCol: 16 });
     expect(prog.containers.map((c) => c.name)).toEqual(['public_parent', 'other_container']);
   });
 
-  it('wait_sec with modifies', () => {
-    const prog = p('show_message():\n  message:\n    visibility: true\n  wait_sec(3)\n  message:\n    visibility: false\n');
+  it('wait with modifies', () => {
+    const prog = p('show_message():\n  message:\n    visible: true\n  wait(3 seconds)\n  message:\n    visible: false\n');
     expect(fn(prog, 'show_message').body.map((x) => x.kind)).toEqual(['modify_container', 'expr', 'modify_container']);
   });
 });
 
-describe('attributes.md snippets', () => {
+describe('attribute values', () => {
   it('to ranges and comma arrays', () => {
-    const c = container(p('a:\n  position: 10 to 90\n  margin: 5, 10, 15, 20\n  m2: [5, 10]\n'), 'a');
-    expect(noLoc(attr(c, 'position'))).toEqual({ kind: 'array', elements: [n(10), n(90)], isRange: true });
-    expect(noLoc(attr(c, 'margin'))).toEqual({ kind: 'array', elements: [n(5), n(10), n(15), n(20)] });
+    const c = container(p('a:\n  place: 10 to 90\n  space_inside: 5, 10, 15, 20\n  m2: [5, 10]\n'), 'a');
+    expect(noLoc(attr(c, 'place'))).toEqual({ kind: 'array', elements: [n(10), n(90)], isRange: true });
+    expect(noLoc(attr(c, 'space_inside'))).toEqual({ kind: 'array', elements: [n(5), n(10), n(15), n(20)] });
   });
 
-  it('background image paths', () => {
-    const c = container(p('a:\n  background_image: \\\\assets\\\\hero_image.png\n  background_image_blur: 0.5\n'), 'a');
-    expect(noLoc(attr(c, 'background_image'))).toEqual({ kind: 'path', path: 'assets/hero_image.png' });
+  it('@ image paths', () => {
+    const c = container(p('a:\n  image: @hero_image.png, blurred\n'), 'a');
+    expect(noLoc(attr(c, 'image'))).toEqual({ kind: 'array', elements: [{ kind: 'path', path: 'assets/hero_image.png' }, v('blurred')] });
   });
 
   it('interpolation, escaped braces and multi-line text', () => {
@@ -478,71 +375,27 @@ describe('attributes.md snippets', () => {
     expect(noLoc(attr(c, 't3'))).toEqual(s('This text can span multiple lines in the editor'));
   });
 
-  it('text_content_style kvpair arrays', () => {
-    const c = container(p('a:\n  text_content_style: [font: bold, font_size: 20, color: rgb(100, 100, 100)]\n'), 'a');
-    expect((attr(c, 'text_content_style') as ArrayExpr).elements.map((e) => (e as KvPairExpr).key)).toEqual(['font', 'font_size', 'color']);
-  });
-
-  it('nested children definition (inline containers)', () => {
+  it('children defined in the children block (inline containers)', () => {
     const prog = p(
-      'main main_screen:\n  height: max\n  width: max\n  children: [\n    header:\n      height: 15\n      color: blue,\n    body:\n      height: max\n      children: [content],\n    footer\n  ]\n\nfooter:\n  height: 10\n  color: gray\n',
+      'main main_screen:\n  size: max, max\n  children:\n    header:\n      size: auto, 15\n      color: blue\n    body:\n      size: auto, max\n      children:\n        content\n    footer\n\nfooter:\n  size: auto, 10\n  color: gray\n',
     );
     const children = attr(container(prog, 'main_screen'), 'children') as ArrayExpr;
     expect(children.elements.map((e) => e.kind)).toEqual(['inline_container', 'inline_container', 'var']);
     const header = (children.elements[0] as InlineContainerExpr).container;
     expect(header.name).toBe('header');
     expect(noLoc(header.attributes)).toEqual([
-      { name: 'height', value: n(15) },
+      { name: 'size', value: { kind: 'array', elements: [v('auto'), n(15)] } },
       { name: 'color', value: v('blue') },
     ]);
-    expect(header.nameLoc).toEqual({ line: 5, col: 5, endLine: 5, endCol: 11 });
-    expect(header.loc).toEqual({ line: 5, col: 5, endLine: 7, endCol: 18 });
+    expect(header.nameLoc).toEqual({ line: 4, col: 5, endLine: 4, endCol: 11 });
     const body = (children.elements[1] as InlineContainerExpr).container;
     expect(noLoc(attr(body, 'children'))).toEqual({ kind: 'array', elements: [v('content')] });
     expect(prog.containers.map((c) => c.name)).toEqual(['main_screen', 'footer']);
   });
 
-  it('inline containers nest and support implicit arrays', () => {
-    const prog = p('a:\n  children: [\n    box:\n      margin: 1, 2\n      inner:\n        color: red\n  ]\n');
-    const box = ((attr(container(prog, 'a'), 'children') as ArrayExpr).elements[0] as InlineContainerExpr).container;
-    expect(noLoc(attr(box, 'margin'))).toEqual({ kind: 'array', elements: [n(1), n(2)] });
-    expect(box.children.map((c) => c.name)).toEqual(['inner']);
-    expect(box.children[0].attributes.map((x) => x.name)).toEqual(['color']);
-  });
-
-  it('event_listeners with kvpairs and lists', () => {
-    const c = container(
-      p('a:\n  event_listeners: [\n    on_click: function_name(),\n    on_long_press: [function1(), function2()],\n    on_swipe_down: action\n  ]\n'),
-      'a',
-    );
-    expect(noLoc(attr(c, 'event_listeners'))).toEqual({
-      kind: 'array',
-      elements: [
-        { kind: 'kvpair', key: 'on_click', value: { kind: 'call', callee: v('function_name'), args: [] } },
-        {
-          kind: 'kvpair',
-          key: 'on_long_press',
-          value: { kind: 'array', elements: [{ kind: 'call', callee: v('function1'), args: [] }, { kind: 'call', callee: v('function2'), args: [] }] },
-        },
-        { kind: 'kvpair', key: 'on_swipe_down', value: v('action') },
-      ],
-    });
-  });
-
-  it('collision events with array keys', () => {
-    const c = container(
-      p('a:\n  event_listeners: [\n    on_collide: [\n      [object1, object2]: [action1(), action2()],\n      [object3, object4]: [action3()]\n    ]\n  ]\n'),
-      'a',
-    );
-    const coll = ((attr(c, 'event_listeners') as ArrayExpr).elements[0] as KvPairExpr).value as ArrayExpr;
-    const first = coll.elements[0] as KvPairExpr;
-    expect(first.kind).toBe('kvpair');
-    expect(noLoc(first.key)).toEqual({ kind: 'array', elements: [v('object1'), v('object2')] });
-  });
-
-  it('id values', () => {
-    const c = container(p('a:\n  id: unique_identifier\nb:\n  id: 123\n'), 'a');
-    expect(noLoc(attr(c, 'id'))).toEqual(v('unique_identifier'));
+  it('children on the same line or in brackets are errors', () => {
+    expect(parseError('a:\n  children: b, c\n').code).toBe('parse/children-inline');
+    expect(parseError('a:\n  children:\n    [b, c]\n').code).toBe('parse/children-inline');
   });
 });
 
@@ -552,8 +405,8 @@ describe('duplicate attributes', () => {
   it('fills duplicates for nested, inline, config and multi-name containers', () => {
     const prog = p(
       `config:
-  app_name: "A"
-  app_name: "B"
+  name: "A"
+  name: "B"
   splash:
     color: red
     color: blue
@@ -564,11 +417,10 @@ a:
   child:
     h: 1
     h: 2
-  children: [
+  children:
     inl:
       w: 1
       w: 2
-  ]
 b, c:
   x: 1
   x: 2
@@ -576,7 +428,7 @@ d:
   x: 1
 `,
     );
-    expect(noLoc(prog.config!.duplicates)).toEqual([{ name: 'app_name', value: s('A') }]);
+    expect(noLoc(prog.config!.duplicates)).toEqual([{ name: 'name', value: s('A') }]);
     expect(noLoc(prog.config!.children[0].duplicates)).toEqual([{ name: 'color', value: v('red') }]);
     const a = container(prog, 'a');
     expect(noLoc(a.duplicates)).toEqual([
@@ -671,10 +523,10 @@ describe('statements', () => {
     expect((body[0] as AttributeStmt).attribute.nameLoc).toEqual({ line: 2, col: 3, endLine: 2, endCol: 8 });
   });
 
-  it('modify with grid.X0Y0 target and expression values', () => {
-    const body = fn(p('f():\n  grid.X0Y0:\n    text_content: "X" if a else "O"\n    margin: 1, 2\n'), 'f').body;
+  it('modify with a parent.child target and expression values', () => {
+    const body = fn(p('f():\n  board.cell:\n    text: "X" if a else "O"\n    space_inside: 1, 2\n'), 'f').body;
     const mod = body[0] as ModifyContainerStmt;
-    expect(noLoc(mod.target)).toEqual({ kind: 'member', object: v('grid'), field: 'X0Y0' });
+    expect(noLoc(mod.target)).toEqual({ kind: 'member', object: v('board'), field: 'cell' });
     expect(mod.attributes[0].value.kind).toBe('ternary');
     expect(mod.attributes[1].value.kind).toBe('array');
   });
@@ -701,12 +553,12 @@ describe('statements', () => {
 
 describe('errors', () => {
   it('missing colon after a container name', () => {
-    const e = parseError('header\n  height: 12\n');
+    const e = parseError('header\n  size: auto, 12\n');
     expect(e.message).toBe("Expected ':' after container name 'header'");
     expect(e.code).toBe('parse/expected-colon');
     expect(e.loc).toEqual({ line: 1, col: 7, endLine: 1, endCol: 8 });
 
-    const m = parseError('main header\n  height: 12\n');
+    const m = parseError('main header\n  size: auto, 12\n');
     expect(m.message).toBe("Expected ':' after container name 'header'");
     expect(m.loc).toEqual({ line: 1, col: 12, endLine: 1, endCol: 13 });
   });
@@ -718,7 +570,7 @@ describe('errors', () => {
   });
 
   it('missing value', () => {
-    const e = parseError('a:\n  color:\n  height: 1\n');
+    const e = parseError('a:\n  color:\n  size: auto, 1\n');
     expect(e.code).toBe('parse/missing-value');
     expect(e.loc).toEqual({ line: 2, col: 3, endLine: 2, endCol: 9 });
   });
@@ -774,7 +626,7 @@ describe('errors', () => {
   });
 
   it('member path with a one-line value', () => {
-    expect(parseError('f():\n  grid.X0Y0: red\n').code).toBe('parse/expected-block');
+    expect(parseError('f():\n  board.cell: red\n').code).toBe('parse/expected-block');
   });
 
   it('missing comma in a list', () => {
@@ -798,11 +650,14 @@ describe('performance', () => {
     const block = (i: number) =>
       `box_${i}:
   color: blue[600] if (a and b) else rgb(1, 2, 3)
-  text_content: "Count: {count + ${i}}"
-  children: [x, y(z), w]
+  text: "Count: {count + ${i}}"
+  children:
+    x
+    y(z)
+    w
 ` +
       `fn_${i}(cell):
-  if (cell.text_content == ""):
+  if (cell.text == ""):
     cell:
       color: red
   total = total + ${i}

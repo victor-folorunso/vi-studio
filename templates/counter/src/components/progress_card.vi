@@ -1,0 +1,40 @@
+<# The white card with the big number and a bar that fills up to the goal #>
+progress_card:
+  size: max, auto
+  color: white
+  shape: rounded
+  space_inside: top bottom 28, left right 24
+  space_between: 14
+  arrange: center
+  children:
+    big_number
+    caption
+    bar
+    status_line
+
+  big_number:
+    text: "{count}"
+    text_style: 88, bold, violet
+
+  caption:
+    text: "taps today"
+    text_style: 15, muted
+
+  bar:
+    size: max, auto
+    arrange: row
+    shape: rounded
+    color: track
+    children:
+      bar_fill
+
+    <# Its space_inside makes the bar 8 points tall #>
+    bar_fill:
+      size: progress(), auto
+      space_inside: 4
+      color: violet
+      shape: rounded
+
+  status_line:
+    text: status()
+    text_style: 15, semibold, ink

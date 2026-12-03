@@ -9,6 +9,7 @@
   import { flags } from '$lib/stores/ui.svelte';
   import { commands } from '$lib/commands.svelte';
   import { openExternal } from '$lib/tauri';
+  import { output } from '$lib/stores/console.svelte';
   import { onMount } from 'svelte';
 
   let stageW = $state(0);
@@ -55,9 +56,11 @@
   onMount(() => {
     const onMsg = (e: MessageEvent) => {
       if (!frameEl || e.source !== frameEl.contentWindow) return;
-      const m = e.data as { source?: string; type?: string; name?: string; path?: string; count?: number; repeated?: boolean; target?: string; targetPath?: string; where?: 'before' | 'after' | 'inside'; targetRepeated?: boolean; on?: boolean; x?: number; y?: number; top?: string; bottom?: string; dark?: boolean; bottomDark?: boolean } | null;
+      const m = e.data as { source?: string; type?: string; message?: string; name?: string; path?: string; count?: number; repeated?: boolean; target?: string; targetPath?: string; where?: 'before' | 'after' | 'inside'; targetRepeated?: boolean; on?: boolean; x?: number; y?: number; top?: string; bottom?: string; dark?: boolean; bottomDark?: boolean } | null;
       if (!m || m.source !== 'vi-app') return;
-      if (m.type === 'tint') {
+      if (m.type === 'warn' && m.message) {
+        output.push('preview', 'system', `⚠ ${m.message}`);
+      } else if (m.type === 'tint') {
         tint = { top: m.top ?? '#FFFFFF', bottom: m.bottom ?? '#FFFFFF', dark: !!m.dark, bottomDark: !!m.bottomDark };
       } else if (m.type === 'ready') {
         appReady = true;

@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { compile, service } from '../../src';
 
 const SRC = `config:
-  app_name: "My Shop"
+  name: "My Shop"
   id: com.acme.shop
   version: "1.2.0"
-  icon: \\assets\\icon.png
+  icon: @icon.png
   splash:
     color: white
-    logo: \\assets\\splash.png
-    duration: 1
+    logo: @splash.png
+    time: 1 second
 
 main app:
-  text_content: "Hi"
+  text: "Hi"
 `;
 
 describe('appManifest', () => {
@@ -28,11 +28,11 @@ describe('appManifest', () => {
   });
 
   it('makes up an id and version when missing', () => {
-    const m = service.appManifest('config:\n  app_name: "Tip Calc 2"\n\nmain app:\n  width: 1\n', 'x', 'Jane Doe');
+    const m = service.appManifest('config:\n  name: "Tip Calc 2"\n\nmain app:\n  size: 1, auto\n', 'x', 'Jane Doe');
     expect(m.id).toBe('com.janedoe.tipcalc2');
     expect(m.idGiven).toBe(false);
     expect(m.version).toBe('1.0.0');
-    expect(service.appManifest('main app:\n  width: 1\n', 'cool-app').name).toBe('cool-app');
+    expect(service.appManifest('main app:\n  size: 1, auto\n', 'cool-app').name).toBe('cool-app');
   });
 
   it('reports bad ids and versions', () => {
@@ -47,10 +47,11 @@ it('config id compiles to a plain string', () => {
 });
 
 describe('appManifest with config in its own file', () => {
-  it('reads the config from an imported config.vi', () => {
-    const files = { 'config.vi': 'config:\n  app_name: "Split App"\n  id: com.me.split\n  version: "3.1.0"\n' };
-    const m = service.appManifest('import config.vi\n\nmain app:\n  width: 1\n', 'folder', undefined, files);
+  it('reads the config from src/config.vi in a project, with no import', () => {
+    const main = 'main app:\n  size: 1, auto\n';
+    const files = { 'src/config.vi': 'config:\n  name: "Split App"\n  id: com.me.split\n  version: "3.1.0"\n', 'src/main.vi': main };
+    const m = service.appManifest(main, 'folder', undefined, files, 'src/main.vi', () => Object.keys(files));
     expect(m).toMatchObject({ name: 'Split App', id: 'com.me.split', version: '3.1.0', problems: [] });
-    expect(service.appManifest('import config.vi\n\nmain app:\n  width: 1\n', 'folder').name).toBe('folder');
+    expect(service.appManifest(main, 'folder').name).toBe('folder');
   });
 });

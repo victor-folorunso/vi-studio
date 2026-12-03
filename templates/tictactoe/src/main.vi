@@ -1,0 +1,43 @@
+<# Tic-tac-toe for two players on one phone.
+   config.vi    app name, icon and splash screen
+   theme.vi     colours
+   game.vi      whose turn it is and the score
+   components/  the board and the scoreboard #>
+
+main home:
+  color: page
+  space_inside: top bottom 24, left right 20
+  space_between: 20
+  children:
+    header
+    scoreboard
+    board
+    status_line
+    new_game_button
+
+  header:
+    size: max, auto
+    space_between: 4
+    children:
+      eyebrow
+      title
+
+    eyebrow:
+      text: "TWO PLAYERS"
+      text_style: 13, bold, violet
+
+    title:
+      text: "Tic-tac-toe"
+      text_style: 30, bold, ink
+
+  status_line:
+    size: max, auto
+    text: status()
+    text_style: 22, bold, ink
+    arrange: center
+
+  new_game_button:
+    button: "New game"
+    size: max, auto
+    color: violet
+    on_tap: new_game()

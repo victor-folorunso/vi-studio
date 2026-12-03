@@ -22,8 +22,57 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-audio",
-      "expo-video"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "This app uses the microphone to record sound."
+        }
+      ],
+      "expo-video",
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-localization",
+      "@react-native-community/datetimepicker",
+      "expo-iap",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+        }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "modes": [],
+          "bluetoothAlwaysPermission": "This app uses Bluetooth to connect to nearby devices."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "This app uses the camera to take photos and videos and to scan codes.",
+          "microphonePermission": "This app uses the microphone to record video with sound.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "This app opens your photos so you can choose one.",
+          "cameraPermission": "This app uses the camera to take photos and videos.",
+          "microphonePermission": "This app uses the microphone to record video with sound."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "This app uses your location while you use it."
+        }
+      ],
+      "expo-notifications",
+      "react-native-maps"
     ]
   }
 }

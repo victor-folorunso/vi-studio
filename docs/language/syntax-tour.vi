@@ -1,19 +1,19 @@
-<# 
-  Vi Language Syntax Test
-  This file tests all syntax highlighting features
+<#
+  Vi syntax tour
+  One file that uses every part of the language, for testing the syntax colouring and the compiler.
 #>
 
-<# Variables and Data Types #>
+# Variables and data
 count = 0
 score = 100
 pi = 3.14
 name = "Alice"
 active = true
 items = [1, 2, 3]
-colors = red, blue, green
-user = {name: "Bob", age: 25}
+user = { name: "Bob", age: 25 }
+tasks = [{ name: "Milk", done: false }]
 
-<# Functions #>
+# Functions
 increment():
   count = count + 1
   return count
@@ -21,92 +21,81 @@ increment():
 calculate(x, y):
   result = x + y
   if (result > 10):
-    return max
+    return 10
   else:
     return result
 
-<# Nested function #>
-outer():
-  inner(n):
-    return n * 2
-  value = inner(5)
+# Built-ins
+roll():
+  print(random(1, 7), items.count)
+  wait(1 second)
+  play(@ding.mp3)
 
-<# Built-in functions #>
-random_value = random(1, 100)
-array_length = length(items)
-wait_sec(3)
-go_to(settings)
-go_back()
-
-<# Config #>
-config:
-  title: "Test App"
-  icon: "assets/icon.png"
-  splash:
-    color: purple
-    logo: "assets/logo.png"
-    duration: 2
-  screens:
-    mobile: 0 to 600
-    tablet: 600 to 1024
-    desktop: 1024 to max
-
-<# Main Container #>
+# The first screen
 main app:
-  width: 100
-  height: max
+  arrange: column, center
   color: white
-  background_image: "assets/bg.png"
-  align_children: center
-  children: [header, body, footer]
+  image: @bg.png, fill
+  size: max
+  children:
+    header
+    counter
+    name_box
+    board
+    task_row
+    footer:
+      size: max, 10
+      text: "{tasks.count} tasks"
 
-<# Container with all attributes #>
+# A container with most of the look attributes
 header:
-  width: 90
-  height: 10
+  size: 90, 10
   color: blue[600]
-  shape: sqircle
-  align_self: top, center
-  margin: 10
-  visibility: true
-  text_content: "Hello {name}!"
-  text_font: bold
-  text_font_size: 24
-  text_color: white
+  shape: rounded
+  shadow: true
+  outline: 2, white
+  see_through: 10
+  visible: true
+  text: "Hello {name}!"
+  text_style: 24, bold, white
+  space_around: 10
 
-<# Button #>
-button:
-  type: button
-  width: 30
-  height: 8
+counter:
+  button: "Count: {count}"
+  size: 30, 8
   color: green
-  text_content: "Click Me"
-  on_click: increment()
-  on_long_press: show_menu()
+  on_tap: increment()
+  on_hold:
+    count = 0
+    play(@pop.mp3)
 
-<# Input #>
-input_field:
-  type: input
-  width: 50
-  placeholder: "Enter your name..."
+name_box:
+  input: "Your name"
+  size: 50, auto
+  on_submit: name = name_box.text
 
-<# Icon #>
-icon_btn:
-  type: icon
-  icon: "plus"
-  color: blue
-  on_click: add_item()
+# A grid of cells: repeat makes one for each spot
+board:
+  arrange: row, spread
+  size: 60
+  children:
+    cell:
+      repeat: 3, 3
+      size: 30
+      color: gray[200]
+      text: ""
+      on_tap: cell.text = "X"
 
-<# Dynamic Grid #>
-grid:
-  repeat_by: 3, 3
-  width: 18
-  height: 18
-  color: gray[200]
-  text_content: ""
-  on_click: toggle(grid)
+task_row:
+  repeat: task in tasks
+  arrange: row, left
+  size: max, auto
+  text: task.name
+  text_style: gray if (task.done) else black
+  on_tap: task.done = not task.done
 
-<# Control Flow #>
+# Control flow
+status = ""
 update_status():
   if (score > 90):
     status = "excellent"
@@ -114,45 +103,28 @@ update_status():
     status = "good"
   else:
     status = "needs work"
-  
   for item in items:
-    process(item)
-  
+    print(item)
   while (count < 10):
     count = count + 1
 
-<# Ternary #>
+# Inline if and operators
 message = "Active" if (active) else "Inactive"
-color_value = green if (score > 50) else red
-
-<# Operators #>
 sum = 10 + 5
-diff = 20 - 8
-product = 3 * 4
-quotient = 10 / 2
 is_equal = (count == 0)
-is_greater = (score >= 100)
 logic = true and false or not active
 
-<# Container modification #>
-change_color():
+# Changing a container
+highlight():
   header:
     color: red
-    text_content: "Updated!"
+    text: "Updated!"
+  board.cell.at(1, 1).text = "O"
 
-<# Import statements #>
-from "utils.vi" import helper
-from "components.vi" import card, button
-import "shared.vi"
-from "https://example.com/lib.vi" import *
-
-<# Multi-screen navigation #>
+# Another screen
 settings:
-  width: 100
-  height: max
-  children: [back_button]
-
-back_button:
-  type: button
-  text_content: "Back"
-  on_click: go_back()
+  size: max
+  children:
+    back_button:
+      button: "Back"
+      on_tap: go_back()

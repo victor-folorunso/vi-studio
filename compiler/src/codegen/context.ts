@@ -12,12 +12,18 @@ export interface Gen {
   screenTargets: Set<string>;
   /** Component names: locals and params must not shadow them. */
   components: Set<string>;
-  /** Some children were grouped into an automatic <Row> (import it). */
-  usesRow: boolean;
   /** every() is used: the module stops the previous version's timers when it loads. */
   usesTimers?: boolean;
+  /** The project's JavaScript exports by name, with the module alias App.tsx imports them under. */
+  js?: Map<string, { exp: import('../ast').JsExport; mod: string }>;
   /** Write TypeScript (App.tsx). False for the plain-JS console script. */
   ts: boolean;
+  /** reset() is used: vi.keep records the starting values. */
+  usesReset?: boolean;
+  /** `config: languages:`, for the missing-translation check. */
+  languages?: string[];
+  /** Containers that are pages of an `arrange: pages` container (go_to switches that area). */
+  pages?: Set<string>;
 }
 
 /** `: any` in TypeScript output, nothing in plain JS. */

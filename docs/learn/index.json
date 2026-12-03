@@ -8,270 +8,249 @@
       "summary": "What Vi is and how Vi Studio works."
     },
     {
+      "id": "tour",
+      "file": "02-tour.md",
+      "title": "Vi in five minutes",
+      "section": "Getting started",
+      "summary": "Containers, data, functions and layout in four small apps."
+    },
+    {
       "id": "first-app",
-      "file": "02-first-app.md",
+      "file": "03-first-app.md",
       "title": "Your first app",
       "section": "Getting started",
       "summary": "A complete counter app, line by line."
     },
     {
       "id": "new-project",
-      "file": "03-new-project.md",
+      "file": "04-new-project.md",
       "title": "Projects and templates",
       "section": "Getting started",
       "summary": "New Project, Create blank project, and how a project is laid out."
     },
     {
       "id": "comments-and-names",
-      "file": "04-comments-and-names.md",
-      "title": "Comments and naming",
-      "section": "Language basics",
-      "summary": "<# comments #> and snake_case names."
+      "file": "05-comments-and-names.md",
+      "title": "Comments and names",
+      "section": "The language",
+      "summary": "# comments, <# blocks #> and snake_case names."
     },
     {
       "id": "containers",
-      "file": "05-containers.md",
+      "file": "06-containers.md",
       "title": "Containers",
-      "section": "Language basics",
-      "summary": "Everything on screen is a container."
+      "section": "The language",
+      "summary": "Everything on screen is a container; children one per line."
     },
     {
-      "id": "types",
-      "file": "06-types.md",
-      "title": "Types and inference",
-      "section": "Language basics",
-      "summary": "How Vi tells containers, functions and variables apart."
+      "id": "size-and-space",
+      "file": "07-size-and-space.md",
+      "title": "Size and space",
+      "section": "The language",
+      "summary": "size out of 100, and space_inside / between / around."
+    },
+    {
+      "id": "arrange-and-place",
+      "file": "08-arrange-and-place.md",
+      "title": "Arrange and place",
+      "section": "The language",
+      "summary": "Direction, spot and spread; floating with place. With a live demo."
+    },
+    {
+      "id": "text",
+      "file": "09-text.md",
+      "title": "Text",
+      "section": "The language",
+      "summary": "text and text_style."
+    },
+    {
+      "id": "colour-shape-images",
+      "file": "10-colour-shape-images.md",
+      "title": "Colour, shape and images",
+      "section": "The language",
+      "summary": "Colours and shades, shape, shadow, see_through, outline, @images."
+    },
+    {
+      "id": "kinds",
+      "file": "11-kinds.md",
+      "title": "Buttons, inputs and other kinds",
+      "section": "The language",
+      "summary": "button, input, search, icon, link and scrolling lists."
+    },
+    {
+      "id": "events",
+      "file": "12-events.md",
+      "title": "Events",
+      "section": "The language",
+      "summary": "on_tap, on_hold, on_touch, on_swipe, on_change, on_submit, on_hit."
     },
     {
       "id": "data",
-      "file": "07-data.md",
-      "title": "Data: arrays and objects",
-      "section": "Language basics",
-      "summary": "Lists, objects, implicit arrays and key-value pairs."
-    },
-    {
-      "id": "booleans",
-      "file": "08-booleans.md",
-      "title": "Booleans and comparisons",
-      "section": "Language basics",
-      "summary": "true, false, !, and comparisons."
+      "file": "13-data.md",
+      "title": "Data: lists and objects",
+      "section": "The language",
+      "summary": "Variables, lists, objects and the list helpers."
     },
     {
       "id": "functions",
-      "file": "09-functions.md",
+      "file": "14-functions.md",
       "title": "Functions",
-      "section": "Language basics",
-      "summary": "Your own functions, nested functions and built-ins."
+      "section": "The language",
+      "summary": "Your own functions and the built-in ones."
     },
     {
       "id": "control-flow",
-      "file": "10-control-flow.md",
+      "file": "15-control-flow.md",
       "title": "Conditions and loops",
-      "section": "Language basics",
-      "summary": "if / else, the inline if, for and while."
+      "section": "The language",
+      "summary": "if / else, the inline if, and, or, not, for and while."
     },
     {
       "id": "console-programs",
-      "file": "11-console-programs.md",
+      "file": "16-console-programs.md",
       "title": "Programs without a screen",
-      "section": "Language basics",
+      "section": "The language",
       "summary": "main functions and print()."
     },
     {
-      "id": "main-container",
-      "file": "12-main-container.md",
-      "title": "The main container",
+      "id": "screens",
+      "file": "17-screens.md",
+      "title": "Screens",
       "section": "Building apps",
-      "summary": "Where every app starts."
+      "summary": "go_to, go_back, transitions, and phone / tablet / desktop."
     },
     {
-      "id": "config",
-      "file": "13-config.md",
-      "title": "The config block",
+      "id": "containers-with-values",
+      "file": "18-containers-with-values.md",
+      "title": "Containers that take values",
       "section": "Building apps",
-      "summary": "App name, icon, splash screen, store id; kept in config.vi."
+      "summary": "card(task): one container, many values."
     },
     {
-      "id": "repeat-by",
-      "file": "14-repeat-by.md",
-      "title": "Repeating containers",
+      "id": "repeat",
+      "file": "19-repeat.md",
+      "title": "Repeating things",
       "section": "Building apps",
-      "summary": "Grids and lists with repeat_by."
+      "summary": "repeat: task in tasks, grids, index, x, y and .at()."
     },
     {
-      "id": "accessing-containers",
-      "file": "15-accessing-containers.md",
+      "id": "reaching-containers",
+      "file": "20-reaching-containers.md",
       "title": "Reaching other containers",
       "section": "Building apps",
-      "summary": "id, parent.child and reading values."
+      "summary": "Inside names, parent.name and top-level names."
     },
     {
-      "id": "scope",
-      "file": "16-scope.md",
-      "title": "Scope",
-      "section": "Building apps",
-      "summary": "Local and global containers."
-    },
-    {
-      "id": "updating-the-display",
-      "file": "17-updating-the-display.md",
+      "id": "changing-the-screen",
+      "file": "21-changing-the-screen.md",
       "title": "Changing the screen",
       "section": "Building apps",
-      "summary": "Modify containers at run time, and wait_sec."
+      "summary": "A dot for one change, a block for several; wait and animate."
     },
     {
       "id": "timers",
-      "file": "18-timers.md",
+      "file": "22-timers.md",
       "title": "Timers and games",
       "section": "Building apps",
-      "summary": "every(), stop(), on_touch and placing things with position."
+      "summary": "every(), stop(), on_touch, place: x, y and on_hit."
     },
     {
-      "id": "imports",
-      "file": "19-imports.md",
-      "title": "Imports: one app, many files",
+      "id": "sound-and-video",
+      "file": "23-sound-and-video.md",
+      "title": "Sound and video",
       "section": "Building apps",
-      "summary": "Splitting an app into config, data, screens and components."
+      "summary": "play, loop, stop_sounds, audio and video."
+    },
+    {
+      "id": "files",
+      "file": "24-files.md",
+      "title": "Files and projects",
+      "section": "Building apps",
+      "summary": "src/, every file sees every name, one name in one file."
+    },
+    {
+      "id": "config",
+      "file": "25-config.md",
+      "title": "The config block",
+      "section": "Building apps",
+      "summary": "App name, store id, version, icon and splash screen."
     },
     {
       "id": "good-habits",
-      "file": "20-good-habits.md",
+      "file": "26-good-habits.md",
       "title": "Errors and good habits",
       "section": "Building apps",
-      "summary": "How to organise a project, what the compiler checks, best practices."
+      "summary": "The real error messages and their fixes; how to organise a project."
     },
     {
       "id": "studio-inspect",
-      "file": "21-studio-inspect.md",
+      "file": "27-studio-inspect.md",
       "title": "Inspect, move and lay out",
       "section": "Vi Studio",
       "summary": "Find a container’s code, drag it somewhere else, set its layout."
     },
     {
       "id": "studio-build",
-      "file": "22-studio-build.md",
+      "file": "28-studio-build.md",
       "title": "Build for Android and iOS",
       "section": "Vi Studio",
       "summary": "Store builds and test builds in Expo’s cloud."
     },
     {
       "id": "studio-git",
-      "file": "23-studio-git.md",
+      "file": "29-studio-git.md",
       "title": "Source Control (Git)",
       "section": "Vi Studio",
       "summary": "Commits, diffs and publishing to GitHub."
     },
     {
       "id": "studio-assistant",
-      "file": "24-studio-assistant.md",
+      "file": "30-studio-assistant.md",
       "title": "The Assistant",
       "section": "Vi Studio",
       "summary": "A local AI helper that proposes edits you can apply."
     },
     {
-      "id": "attr-basics",
-      "file": "25-attr-basics.md",
-      "title": "Attribute syntax",
-      "section": "Attribute reference",
-      "summary": "How attribute values are written."
-    },
-    {
-      "id": "attr-layout",
-      "file": "26-attr-layout.md",
-      "title": "Visibility, size and position",
-      "section": "Attribute reference",
-      "summary": "visibility, width, height, shape, position."
-    },
-    {
-      "id": "attr-appearance",
-      "file": "27-attr-appearance.md",
-      "title": "Colours and images",
-      "section": "Attribute reference",
-      "summary": "color, shades, rgb(), background images."
-    },
-    {
-      "id": "attr-text",
-      "file": "28-attr-text.md",
-      "title": "Text",
-      "section": "Attribute reference",
-      "summary": "text_content and text styling."
-    },
-    {
-      "id": "attr-alignment",
-      "file": "29-attr-alignment.md",
-      "title": "Alignment, padding and margin",
-      "section": "Attribute reference",
-      "summary": "align_self, align_children, paddings, margin."
-    },
-    {
-      "id": "attr-children",
-      "file": "30-attr-children.md",
-      "title": "Children",
-      "section": "Attribute reference",
-      "summary": "children lists and inline containers."
-    },
-    {
-      "id": "attr-behavior",
-      "file": "31-attr-behavior.md",
-      "title": "Buttons, inputs and icons",
-      "section": "Attribute reference",
-      "summary": "type, scrollable, placeholder, icon, id."
-    },
-    {
-      "id": "attr-events",
-      "file": "32-attr-events.md",
-      "title": "Events",
-      "section": "Attribute reference",
-      "summary": "on_click, on_touch, long press, swipes and on_collide."
-    },
-    {
-      "id": "attr-media",
-      "file": "33-attr-media.md",
-      "title": "Sound and video",
-      "section": "Attribute reference",
-      "summary": "play(), audio_content and video_content."
-    },
-    {
       "id": "example-counter",
-      "file": "34-example-counter.md",
+      "file": "31-example-counter.md",
       "title": "Example: counter",
       "section": "Examples",
       "summary": "A tally with a goal, split into files."
     },
     {
       "id": "example-todo",
-      "file": "35-example-todo.md",
+      "file": "32-example-todo.md",
       "title": "Example: to-do app",
       "section": "Examples",
-      "summary": "Lists, inputs, repeat_by and an empty state."
+      "summary": "Lists, inputs, repeat and an empty state."
     },
     {
       "id": "example-tictactoe",
-      "file": "36-example-tictactoe.md",
+      "file": "33-example-tictactoe.md",
       "title": "Example: tic-tac-toe",
       "section": "Examples",
       "summary": "A two-player game with a 3×3 grid and a scoreboard."
     },
     {
       "id": "example-comet",
-      "file": "37-example-comet.md",
+      "file": "34-example-comet.md",
       "title": "Example: Comet Glide",
       "section": "Examples",
-      "summary": "A tap-to-fly arcade game with every() and position."
+      "summary": "A tap-to-fly arcade game with every() and place."
     },
     {
-      "id": "keywords",
-      "file": "38-keywords.md",
-      "title": "Keywords",
-      "section": "Cheat sheet",
-      "summary": "Every keyword and built-in at a glance."
+      "id": "cheat-sheet",
+      "file": "35-cheat-sheet.md",
+      "title": "Cheat sheet",
+      "section": "Reference",
+      "summary": "The whole language on one page."
     },
     {
-      "id": "quick-reference",
-      "file": "39-quick-reference.md",
-      "title": "Quick reference",
-      "section": "Cheat sheet",
-      "summary": "The syntax on one page."
+      "id": "reference",
+      "file": "36-reference.md",
+      "title": "Reference",
+      "section": "Reference",
+      "summary": "Every attribute, event, built-in and keyword."
     }
   ]
 }

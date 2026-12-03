@@ -13,6 +13,7 @@
 //      a container dragged while Inspect is on; Studio turns it into a children-list edit
 
 import { Platform } from 'react-native';
+import { onWarn } from './store';
 
 const WEB = Platform.OS === 'web' && typeof document !== 'undefined' && typeof window !== 'undefined';
 const EMBEDDED = WEB && window.parent !== window;
@@ -320,6 +321,8 @@ let started = false;
 export function startInspector(): void {
   if (!EMBEDDED || started) return;
   started = true;
+  // the app's warnings (unknown words, tap areas too small…) show in Studio's Output panel
+  onWarn((message) => post({ type: 'warn', message }));
   window.addEventListener('message', (e: MessageEvent) => {
     const d = e.data as { source?: string; type?: string; name?: string | null; path?: string; on?: boolean } | null;
     if (!d || d.source !== 'vi-studio') return;

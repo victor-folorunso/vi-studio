@@ -14,12 +14,10 @@ const S: any = vi.state({
 
 // ── Functions ────────────────────────
 function make_move(cell: any) {
-  if (!S.game_over && vi.get(cell, 'text_content') === '') {
+  if (!S.game_over && vi.get(cell, 'text') === '') {
     vi.modify(cell, {
-      text_content: S.current_player,
-      text_font: 'bold',
-      text_font_size: 48,
-      text_color: (S.current_player === 'X' ? 'blue' : 'red'),
+      text: S.current_player,
+      text_style: [48, 'bold', (S.current_player === 'X' ? 'blue' : 'red')],
     });
     check_winner();
     if (!S.game_over) {
@@ -29,15 +27,15 @@ function make_move(cell: any) {
 }
 
 function check_winner() {
-  let A = vi.get(vi.ref('grid').child('X0Y0'), 'text_content');
-  let B = vi.get(vi.ref('grid').child('X1Y0'), 'text_content');
-  let C = vi.get(vi.ref('grid').child('X2Y0'), 'text_content');
-  let D = vi.get(vi.ref('grid').child('X0Y1'), 'text_content');
-  let E = vi.get(vi.ref('grid').child('X1Y1'), 'text_content');
-  let F = vi.get(vi.ref('grid').child('X2Y1'), 'text_content');
-  let G = vi.get(vi.ref('grid').child('X0Y2'), 'text_content');
-  let H = vi.get(vi.ref('grid').child('X1Y2'), 'text_content');
-  let I = vi.get(vi.ref('grid').child('X2Y2'), 'text_content');
+  let A = vi.get(vi.ref('grid').at(0, 0), 'text');
+  let B = vi.get(vi.ref('grid').at(1, 0), 'text');
+  let C = vi.get(vi.ref('grid').at(2, 0), 'text');
+  let D = vi.get(vi.ref('grid').at(0, 1), 'text');
+  let E = vi.get(vi.ref('grid').at(1, 1), 'text');
+  let F = vi.get(vi.ref('grid').at(2, 1), 'text');
+  let G = vi.get(vi.ref('grid').at(0, 2), 'text');
+  let H = vi.get(vi.ref('grid').at(1, 2), 'text');
+  let I = vi.get(vi.ref('grid').at(2, 2), 'text');
   if (A === B && B === C && A !== '') {
     S.winner = A;
     S.game_over = true;
@@ -72,7 +70,7 @@ function check_winner() {
   }
   let all_filled = true;
   for (const cell of vi.ref('grid').children) {
-    if (vi.get(cell, 'text_content') === '') {
+    if (vi.get(cell, 'text') === '') {
       all_filled = false;
     }
   }
@@ -84,7 +82,7 @@ function check_winner() {
 
 function reset_game() {
   for (const cell of vi.ref('grid').children) {
-    vi.modify(cell, { text_content: '' });
+    vi.modify(cell, { text: '' });
   }
   S.current_player = 'X';
   S.game_over = false;
@@ -94,14 +92,7 @@ function reset_game() {
 // ── Containers ───────────────────────
 function Main_screen() {
   return (
-    <Box
-      name="main_screen"
-      attrs={() => ({
-        color: vi.rgb(240, 240, 250),
-        height: 'max',
-        width: 'max',
-      })}
-    >
+    <Box name="main_screen" attrs={() => ({ color: vi.rgb(240, 240, 250), size: 'max' })}>
       <Header />
       <Game_container />
       <Footer />
@@ -114,10 +105,9 @@ function Header() {
     <Box
       name="header"
       attrs={() => ({
-        height: 15,
-        width: 'max',
+        size: ['max', 10],
         color: vi.rgb(100, 100, 200),
-        align_children: 'center',
+        arrange: 'center',
       })}
     >
       <Title />
@@ -127,28 +117,13 @@ function Header() {
 
 function Title() {
   return (
-    <Box
-      name="title"
-      attrs={() => ({
-        text_content: 'TicTacToe',
-        text_font: 'bold',
-        text_font_size: 32,
-        text_color: 'white',
-      })}
-    />
+    <Box name="title" attrs={() => ({ text: 'TicTacToe', text_style: [32, 'bold', 'white'] })} />
   );
 }
 
 function Game_container() {
   return (
-    <Box
-      name="game_container"
-      attrs={() => ({
-        height: 'max',
-        width: 'max',
-        align_children: 'center',
-      })}
-    >
+    <Box name="game_container" attrs={() => ({ size: 'max', arrange: 'center' })}>
       <Game_board />
       <Status_panel />
     </Box>
@@ -160,12 +135,10 @@ function Game_board() {
     <Box
       name="game_board"
       attrs={() => ({
-        width: 60,
-        height: 60,
-        align_self: 'center',
+        size: 60,
         color: 'white',
-        shape: 'sqircle',
-        children_padding: 4,
+        shape: 'rounded',
+        space_between: 4,
       })}
     >
       <Grid />
@@ -179,16 +152,14 @@ function Grid() {
       name="grid"
       attrs={(ctx: Ctx) => ({
         repeat_by: [3, 3],
-        children_padding: 2,
-        width: 18,
-        height: 18,
+        space_between: 2,
+        size: 18,
         color: vi.rgb(230, 230, 240),
-        shape: 'sqircle',
-        align_children: 'center',
-        text_content: '',
-        text_font: 'bold',
-        text_font_size: 48,
-        on_click: () => make_move(ctx.self),
+        shape: 'rounded',
+        arrange: 'center',
+        text: '',
+        text_style: [48, 'bold'],
+        on_tap: () => make_move(ctx.self),
       })}
     />
   );
@@ -196,15 +167,7 @@ function Grid() {
 
 function Status_panel() {
   return (
-    <Box
-      name="status_panel"
-      attrs={() => ({
-        width: 60,
-        height: 20,
-        align_self: 'center',
-        align_children: 'center',
-      })}
-    >
+    <Box name="status_panel" attrs={() => ({ size: [60, 15], arrange: 'center' })}>
       <Status_text />
       <Reset_button />
     </Box>
@@ -216,12 +179,10 @@ function Status_text() {
     <Box
       name="status_text"
       attrs={() => ({
-        text_content: S.game_over
+        text: S.game_over
           ? (S.winner === 'Draw' ? "It's a Draw!" : `Winner: ${vi.str(S.winner)}!`)
           : `Current Player: ${vi.str(S.current_player)}`,
-        text_font: 'bold',
-        text_font_size: 24,
-        text_color: vi.rgb(80, 80, 80),
+        text_style: [24, 'bold', vi.rgb(80, 80, 80)],
       })}
     />
   );
@@ -232,16 +193,12 @@ function Reset_button() {
     <Box
       name="reset_button"
       attrs={() => ({
-        type: 'button',
-        width: 30,
-        height: 8,
+        button: 'New Game',
+        size: [30, 6],
         color: vi.rgb(100, 200, 100),
-        shape: 'sqircle',
-        text_content: 'New Game',
-        text_font: 'bold',
-        text_font_size: 18,
-        text_color: 'white',
-        on_click: () => reset_game(),
+        shape: 'rounded',
+        text_style: [18, 'bold', 'white'],
+        on_tap: () => reset_game(),
       })}
     />
   );
@@ -252,10 +209,9 @@ function Footer() {
     <Box
       name="footer"
       attrs={() => ({
-        height: 10,
-        width: 'max',
+        size: ['max', 6],
         color: vi.rgb(220, 220, 230),
-        align_children: 'center',
+        arrange: 'center',
       })}
     >
       <Footer_text />
@@ -268,9 +224,8 @@ function Footer_text() {
     <Box
       name="footer_text"
       attrs={() => ({
-        text_content: 'Made with Vi Language',
-        text_font_size: 14,
-        text_color: vi.rgb(100, 100, 100),
+        text: 'Made with Vi Language',
+        text_style: [14, vi.rgb(100, 100, 100)],
       })}
     />
   );

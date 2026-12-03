@@ -7,7 +7,7 @@ import { monaco, languageFor } from '$lib/editor/monaco';
 import { registerVi, toMarkers, setLastProgram, forgetModel, setFileUriResolver, getDoc, setLessonOpener, setWorkerSymbols, setRefactorHandler, locToRange, type TextEditLike } from '$lib/editor/vi-language';
 import { viService } from '$lib/editor/vi-service';
 import { headerIn } from '$lib/editor/containers';
-import { ENTRY_FILE, isLibraryFile } from '$lib/editor/entry';
+import { entryOf, isLibraryFile } from '$lib/editor/entry';
 import { compile, service, type Diagnostic } from '@vi/compiler';
 import { api } from '$lib/tauri';
 import { settings } from './settings.svelte';
@@ -264,8 +264,10 @@ class EditorStore {
   }
 
   openLesson(id: string, group?: number) {
-    const l = lessonById(id);
+    // An unknown id (an old link) opens the Reference rather than doing nothing.
+    const l = lessonById(id) ?? lessonById('reference') ?? LESSONS[0];
     if (!l) return;
+    id = l.id;
     this.#putTab({ id: 'lesson', kind: 'lesson', title: `Learn: ${l.title}`, lessonId: id }, { group });
     learn.markRead(id);
   }
@@ -635,7 +637,8 @@ class EditorStore {
   get previewEntry(): string | null {
     const a = this.activeTab;
     if (a?.kind === 'playground') return PLAYGROUND;
-    if (this.#docs.has(ENTRY_FILE) || viService.files.has(ENTRY_FILE)) return ENTRY_FILE;
+    const entry = entryOf((p) => this.#docs.has(p) || viService.files.has(p));
+    if (entry) return entry;
     if (a?.path?.endsWith('.vi') && a.kind === 'file') return a.path;
     return null;
   }
@@ -671,11 +674,16 @@ class EditorStore {
     if (e) this.scheduleCompile(e, 50);
   }
 
+  /** Every .vi file of the project, so each file sees every name (not for the Learn playground). */
+  #projectList(fileName: string): (() => string[]) | undefined {
+    return fileName === PLAYGROUND ? undefined : () => [...viService.files.keys()];
+  }
+
   /** UI-thread fallback when the worker isn't available. */
   #compileHere(source: string, fileName: string, model: monaco.editor.ITextModel): ReturnType<typeof compile> {
     getDoc(model); // warm the language-service document for this version
     try {
-      return compile(source, { fileName, files: (p: string) => viService.files.get(p) ?? null, autoMain: fileName === PLAYGROUND, library: isLibraryFile(fileName, (p) => this.#docs.has(p) || viService.files.has(p)) });
+      return compile(source, { fileName, files: (p: string) => viService.files.get(p) ?? null, listFiles: this.#projectList(fileName), autoMain: fileName === PLAYGROUND, library: isLibraryFile(fileName, (p) => this.#docs.has(p) || viService.files.has(p)) });
     } catch (e) {
       const msg = `Compiler crashed: ${errMsg(e)}`;
       output.push('compiler', 'stderr', msg);
@@ -689,7 +697,7 @@ class EditorStore {
     if (text === undefined) return;
     let result: ReturnType<typeof compile>;
     try {
-      result = compile(text, { fileName: path, files: (p: string) => this.textOf(p) ?? viService.files.get(p) ?? null, autoMain: path === PLAYGROUND });
+      result = compile(text, { fileName: path, files: (p: string) => this.textOf(p) ?? viService.files.get(p) ?? null, listFiles: this.#projectList(path), autoMain: path === PLAYGROUND, library: isLibraryFile(path, (p) => this.#docs.has(p) || viService.files.has(p)) });
     } catch (e) {
       const msg = `Compiler crashed: ${errMsg(e)}`;
       result = { files: {}, ok: false, program: null, kind: null, imports: [], diagnostics: [{ message: msg, severity: 'error', line: 1, col: 1, endLine: 1, endCol: 2, code: 'internal' }] };
@@ -832,7 +840,7 @@ class EditorStore {
   #errorsIn(path: string, text: string): Diagnostic[] {
     try {
       const files = (p: string) => (p === path ? text : (this.textOf(p) ?? viService.files.get(p) ?? null));
-      const r = compile(text, { fileName: path, files, library: isLibraryFile(path, (p) => this.#docs.has(p) || viService.files.has(p)) });
+      const r = compile(text, { fileName: path, files, listFiles: this.#projectList(path), library: isLibraryFile(path, (p) => this.#docs.has(p) || viService.files.has(p)) });
       return r.diagnostics.filter((d) => d.severity === 'error' && (!d.file || d.file === path));
     } catch (e) {
       return [{ message: errMsg(e), severity: 'error', line: 1, col: 1, endLine: 1, endCol: 2, code: 'internal' }];

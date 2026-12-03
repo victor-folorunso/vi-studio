@@ -1,7 +1,8 @@
 <!--
   Layout menu: right-click a container on the phone while Inspect is on.
   Every control writes ordinary Vi attributes on a fixed scale (no pixel nudging):
-  where the children sit, where it sits in its parent, row/column, gap, padding and margin.
+  arrange (where the children sit, row/column), place (where it sits in its parent), and
+  space_between / space_inside / space_around. Older attributes it replaces are removed.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -50,33 +51,31 @@
 
   const ROWS = ['top', 'center', 'bottom'] as const;
   const COLS = ['left', 'center', 'right'] as const;
-  const PADS = ['self_padding_top', 'self_padding_right', 'self_padding_bottom', 'self_padding_left'];
-
-  function alignValue(r: string, c: string): string {
-    if (r === 'center' && c === 'center') return 'center';
-    if (r === 'center') return c;
-    if (c === 'center') return r;
-    return `${r}, ${c}`;
+  const SPOT = new Set(['top', 'bottom', 'left', 'right', 'center']);
+  /** Older attributes this menu replaces with the new ones when it writes. */
+  const words = (v: string | undefined): string[] => (v ? v.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean) : []);
+  function spotValue(r: string, c: string): string[] {
+    if (r === 'center' && c === 'center') return ['center'];
+    if (r === 'center') return [c];
+    if (c === 'center') return [r];
+    return [r, c];
   }
-  function alignCell(v: string | undefined): string | null {
-    if (!v) return null;
-    const parts = v.split(',').map((s) => s.trim());
-    const r = parts.find((p) => p === 'top' || p === 'bottom') ?? 'center';
-    const c = parts.find((p) => p === 'left' || p === 'right') ?? 'center';
+  function spotCell(ws: string[]): string | null {
+    const spot = ws.filter((w) => SPOT.has(w));
+    if (!spot.length) return null;
+    const r = spot.find((p) => p === 'top' || p === 'bottom') ?? 'center';
+    const c = spot.find((p) => p === 'left' || p === 'right') ?? 'center';
     return `${r}|${c}`;
   }
-
+  /** `arrange` as words. */
+  const arrange = $derived(attrs ? words(attrs.arrange) : []);
+  const place = $derived(attrs ? words(attrs.place) : []);
   const num = (v: string | undefined): number | null => (v !== undefined && /^\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null);
-
-  /** Padding shown as one number when all four sides match. */
-  const padding = $derived.by(() => {
-    if (!attrs) return 0;
-    const vals = PADS.map((p) => num(attrs[p]) ?? (attrs[p] === undefined ? 0 : NaN));
-    return vals.every((v) => v === vals[0]) ? vals[0] : null;
-  });
-  const gap = $derived(attrs ? (num(attrs.children_padding) ?? (attrs.children_padding === undefined ? 0 : null)) : 0);
-  const margin = $derived(attrs ? (num(attrs.margin) ?? (attrs.margin === undefined ? 0 : null)) : 0);
-
+  const spacing = (v: string | undefined): number | null => (v === undefined ? 0 : num(v));
+  /** Padding shown as one number when it is the same on all four sides. */
+  const padding = $derived(attrs ? spacing(attrs.space_inside) : 0);
+  const gap = $derived(attrs ? spacing(attrs.space_between) : 0);
+  const margin = $derived(attrs ? spacing(attrs.space_around) : 0);
   function step(current: number | null, dir: 1 | -1): number {
     const S = service.SPACING_STEPS;
     const at = current === null ? 0 : service.snapSpacing(current);
@@ -84,22 +83,34 @@
     return S[Math.max(0, Math.min(S.length - 1, (i < 0 ? 0 : i) + dir))];
   }
   const out = (n: number): string | null => (n === 0 ? null : String(n));
-
   function set(values: Record<string, string | null>) {
     void editor.setContainerAttributes(name, values);
   }
-  function setAlign(attr: 'align_children' | 'align_self', r: string, c: string) {
-    const v = alignValue(r, c);
-    set({ [attr]: attrs?.[attr]?.trim() === v ? null : v });
+  const join = (ws: string[]): string | null => (ws.length ? ws.join(', ') : null);
+  function writeArrange(ws: string[]) {
+    set({ arrange: join(ws) });
+  }
+  function setSpot(which: 'arrange' | 'place', r: string, c: string) {
+    const cur = which === 'arrange' ? arrange : place;
+    const want = spotValue(r, c);
+    const same = spotCell(cur) === `${r}|${c}`;
+    const rest = cur.filter((w) => !SPOT.has(w));
+    if (which === 'arrange') writeArrange([...rest.filter((w) => w === 'row' || w === 'column'), ...(same ? [] : want), ...rest.filter((w) => w !== 'row' && w !== 'column')]);
+    // place holds either words or a point (x, y): a click on the grid always means words
+    else set({ place: same ? null : want.join(' ') });
+  }
+  function setDirection(d: 'row' | 'column') {
+    const on = arrange.includes(d);
+    const rest = arrange.filter((w) => w !== 'row' && w !== 'column' && w !== 'horizontal' && w !== 'vertical');
+    writeArrange(on ? rest : [d, ...rest]);
   }
   function setPadding(dir: 1 | -1) {
-    const v = out(step(padding, dir));
-    set(Object.fromEntries(PADS.map((p) => [p, v])));
+    set({ space_inside: out(step(padding, dir)) });
   }
   const steppers = $derived([
-    { label: 'Gap', val: gap, tip: 'Space between its children (children_padding)', go: (d: 1 | -1) => set({ children_padding: out(step(gap, d)) }) },
-    { label: 'Padding', val: padding, tip: 'Space inside it, on all four sides (self_padding_…)', go: setPadding },
-    { label: 'Margin', val: margin, tip: 'Space around it (margin)', go: (d: 1 | -1) => set({ margin: out(step(margin, d)) }) },
+    { label: 'Gap', val: gap, tip: 'Space between its children (space_between)', go: (d: 1 | -1) => set({ space_between: out(step(gap, d)) }) },
+    { label: 'Padding', val: padding, tip: 'Space inside it, on all four sides (space_inside)', go: setPadding },
+    { label: 'Margin', val: margin, tip: 'Space around it (space_around)', go: (d: 1 | -1) => set({ space_around: out(step(margin, d)) }) },
   ]);
 </script>
 
@@ -119,22 +130,22 @@
   {:else}
     {#if menu.count > 1 || menu.repeated}<p class="dim">One container shown {menu.count} times: changes apply to every copy.</p>{/if}
     <div class="sec">
-      {#each [['align_children', 'Children sit'], ['align_self', 'Sits in parent']] as [attr, label] (attr)}
-        {@const cur = alignCell(attrs[attr])}
-        <div class="grp" title={attr === 'align_children' ? 'Where its children sit inside it (align_children). Click again to clear.' : 'Where it sits inside its parent (align_self). Click again to clear.'}>
+      {#each [['arrange', 'Children sit'], ['place', 'Sits in parent']] as [attr, label] (attr)}
+        {@const cur = spotCell(attr === 'arrange' ? arrange : place)}
+        <div class="grp" title={attr === 'arrange' ? 'Where its children sit inside it (arrange). Click again to clear.' : 'Where it sits inside its parent (place). Click again to clear.'}>
           <span class="lbl">{label}</span>
           <div class="grid">
             {#each ROWS as r (r)}{#each COLS as c (c)}
-              <button class="cell" class:on={cur === `${r}|${c}`} aria-label="{label}: {alignValue(r, c)}" onclick={() => setAlign(attr as 'align_children' | 'align_self', r, c)}></button>
+              <button class="cell" class:on={cur === `${r}|${c}`} aria-label="{label}: {spotValue(r, c).join(' ')}" onclick={() => setSpot(attr as 'arrange' | 'place', r, c)}></button>
             {/each}{/each}
           </div>
         </div>
       {/each}
-      <div class="grp" title="Children in one row or one column (children_direction). Click again for automatic.">
+      <div class="grp" title="Children in one row or one column (arrange: row / column). Click again for automatic.">
         <span class="lbl">Direction</span>
         <div class="dir">
-          <button class="nb sm" class:on={attrs.children_direction === 'row'} aria-label="Row" title="Row" onclick={() => set({ children_direction: attrs?.children_direction === 'row' ? null : 'row' })}><i class="ti ti-arrow-right"></i></button>
-          <button class="nb sm" class:on={attrs.children_direction === 'column'} aria-label="Column" title="Column" onclick={() => set({ children_direction: attrs?.children_direction === 'column' ? null : 'column' })}><i class="ti ti-arrow-down"></i></button>
+          <button class="nb sm" class:on={arrange.includes('row')} aria-label="Row" title="Row" onclick={() => setDirection('row')}><i class="ti ti-arrow-right"></i></button>
+          <button class="nb sm" class:on={arrange.includes('column')} aria-label="Column" title="Column" onclick={() => setDirection('column')}><i class="ti ti-arrow-down"></i></button>
         </div>
       </div>
     </div>

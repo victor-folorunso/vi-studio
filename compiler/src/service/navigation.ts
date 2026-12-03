@@ -11,7 +11,7 @@ function symAt(t: SymbolTable, pos: Position): { occ: Occ; sym: Sym } | null {
   const o = occAt(t, pos.line, pos.col);
   if (!o) return null;
   if (o.sym) return { occ: o, sym: o.sym };
-  if ((o.role === 'instance' || o.role === 'children') && o.owner) return { occ: o, sym: o.owner };
+  if (o.role === 'children' && o.owner) return { occ: o, sym: o.owner };
   return null;
 }
 

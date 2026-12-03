@@ -1,16 +1,15 @@
 /**
- * Expression parser (precedence climbing), ported from the expression half of
- * legacy vi_ide/parser.dart, plus: `to` ranges, `in`, template strings, paths,
- * kvpair arrays with expression keys and inline containers in arrays.
+ * Expression parser (precedence climbing): `to` ranges, `in`, template strings, paths.
  *
  * Precedence, loosest first:
  *   a to b  →  ternary (x if c else y)  →  or  →  and  →  not  →
- *   comparison (> < >= <= == != in)  →  + -  →  * /  →  unary (! -)  →
+ *   comparison (> < >= <= == != in)  →  + -  →  * /  →  unary (-)  →
  *   postfix (.field  [index]  (args))  →  primary
  */
 import type { Token, TokenType } from '../token';
-import type { Attribute, BinaryOp, ContainerDef, Expr, KvPairExpr, Loc } from '../ast';
-import { Cursor, describe, isName, NAME_KEYWORDS, span, tokLoc } from './cursor';
+import type { Attribute, BinaryOp, ContainerDef, DurationExpr, Expr, KvPairExpr, Loc } from '../ast';
+import { TIME_UNITS } from '../vocab';
+import { Cursor, describe, isName, span, tokLoc } from './cursor';
 import { scanString } from './strings';
 import { tokenizeFragment } from '../lexer';
 import { ViError } from '../diagnostics';
@@ -153,10 +152,10 @@ export class ExprParser extends Cursor {
   }
 
   private parseUnary(): Expr {
-    if (this.at('not') || this.at('minus')) {
+    if (this.at('minus')) {
       const t = this.next();
       const operand = this.parseUnary();
-      return { kind: 'unary', op: t.type === 'not' ? 'not' : '-', operand, loc: span(tokLoc(t), operand.loc) };
+      return { kind: 'unary', op: '-', operand, loc: span(tokLoc(t), operand.loc) };
     }
     return this.parsePostfix();
   }
@@ -194,6 +193,11 @@ export class ExprParser extends Cursor {
           expr.kind === 'member'
             ? { kind: 'method_call', object: expr.object, method: expr.field, args, loc }
             : { kind: 'call', callee: expr, args, loc };
+      } else if (t.type === 'identifier' && t.line === this.last.endLine && TIME_UNITS.has(t.value as string)) {
+        // 3 seconds, delay minutes: a time with its unit
+        this.next();
+        const unit = (t.value as string).replace(/s$/, '') as DurationExpr['unit'];
+        return { kind: 'duration', value: expr, unit, loc: span(expr.loc, tokLoc(t)) };
       } else {
         return expr;
       }
@@ -220,14 +224,14 @@ export class ExprParser extends Cursor {
           this.next();
           return { kind: 'literal', value: t.value === 'true', valueType: 'boolean', loc: tokLoc(t) };
         }
+        if (t.value === 'empty') {
+          this.next();
+          return { kind: 'literal', value: null, valueType: 'empty', loc: tokLoc(t) };
+        }
         if (t.value === 'not') {
           this.next();
           const operand = this.parseUnary();
           return { kind: 'unary', op: 'not', operand, loc: span(tokLoc(t), operand.loc) };
-        }
-        if (NAME_KEYWORDS.has(t.value as string)) {
-          this.next();
-          return { kind: 'var', name: t.value as string, loc: tokLoc(t) };
         }
         break;
       case 'lbracket':
@@ -308,69 +312,9 @@ export class ExprParser extends Cursor {
   private parseArrayElement(): Expr {
     const t = this.peek();
     if (isName(t) && this.peek(1).type === 'colon') {
-      const colon = this.peek(1);
-      // `name:` with nothing after it on the same line → inline container
-      if (this.peek(2).line > colon.endLine) {
-        const container = this.parseInlineContainer();
-        return { kind: 'inline_container', container, loc: container.loc };
-      }
-      this.next();
-      this.next();
-      const value = this.parseExpression();
-      return { kind: 'kvpair', key: t.value as string, value, loc: span(tokLoc(t), value.loc) } satisfies KvPairExpr;
+      this.errorAt(t, `A list holds values, not '${t.value}:'. Use { } for named values: { ${t.value}: … }`, 'parse/unexpected-token');
     }
-    const e = this.parseExpression();
-    if (this.at('colon')) {
-      // expression key, e.g. on_collide: [[a, b]: [f()]]
-      this.next();
-      const value = this.parseExpression();
-      return { kind: 'kvpair', key: e, value, loc: span(e.loc, value.loc) };
-    }
-    return e;
-  }
-
-  /**
-   * A container written inside a list (no layout tokens there, so the
-   * structure comes from line/column positions):
-   *     children: [
-   *       header:
-   *         height: 15
-   *         color: blue,
-   *       footer
-   *     ]
-   * Attributes are `name: value` lines that start a new line and are indented
-   * further than the container name. `name:` with nothing after it on the
-   * same line is a nested child container.
-   */
-  private parseInlineContainer(): ContainerDef {
-    const nameTok = this.next();
-    this.next(); // ':'
-    const attributes: Attribute[] = [];
-    const children: ContainerDef[] = [];
-    const duplicates: Attribute[] = [];
-    for (;;) {
-      const t = this.peek();
-      if (!(isName(t) && this.peek(1).type === 'colon' && t.line > this.last.endLine && t.col > nameTok.col)) break;
-      const colon = this.peek(1);
-      if (this.peek(2).line > colon.endLine) {
-        children.push(this.parseInlineContainer());
-        continue;
-      }
-      this.next();
-      this.next();
-      let value = this.parseExpression();
-      // implicit array, only while the next element stays on the same line
-      if (this.at('comma') && this.peek(1).line === this.peek().line && this.peek(1).type !== 'rbracket') {
-        const elements = [value];
-        while (this.at('comma') && this.peek(1).line === this.peek().line && this.peek(1).type !== 'rbracket') {
-          this.next();
-          elements.push(this.parseExpression());
-        }
-        value = { kind: 'array', elements, loc: span(elements[0].loc, elements[elements.length - 1].loc) };
-      }
-      addAttribute(attributes, { name: t.value as string, value, loc: span(tokLoc(t), value.loc), nameLoc: tokLoc(t) }, duplicates);
-    }
-    return makeContainer(nameTok.value as string, attributes, children, duplicates, span(tokLoc(nameTok), this.lastLoc()), tokLoc(nameTok));
+    return this.parseExpression();
   }
 
   private parseObject(): Expr {

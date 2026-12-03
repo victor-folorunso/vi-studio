@@ -219,12 +219,12 @@ fn copy_template(src: &Path, dest: &Path, name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Write a new project into `dir`: the template's files (main.vi, config.vi, …), the default
+/// Write a new project into `dir`: the template's files (src/main.vi, src/config.vi, …), the default
 /// icon and splash logo, `.gitignore` and `README.md`. Never overwrites a file.
 fn write_project(templates: &Path, dir: &Path, name: &str, template: Option<&str>) -> Result<(), String> {
     let id = template.filter(|t| !t.is_empty()).unwrap_or(DEFAULT_TEMPLATE);
     let src = templates.join(id);
-    if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') || !src.join("main.vi").is_file() {
+    if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') || !src.join("src").join("main.vi").is_file() {
         return Err(format!("Unknown template: {id}"));
     }
     copy_template(&src, dir, name)?;
@@ -239,7 +239,7 @@ fn write_project(templates: &Path, dir: &Path, name: &str, template: Option<&str
     keep(dir.join(".gitignore"), ".vi/\n".into())?;
     keep(
         dir.join("README.md"),
-        format!("# {name}\n\nA Vi app. Open this folder in Vi Studio: the app starts in main.vi and its settings are in config.vi.\nThe phone preview updates as you type.\n"),
+        format!("# {name}\n\nA Vi app. Open this folder in Vi Studio: the app starts in src/main.vi and its settings are in src/config.vi.\nThe phone preview updates as you type.\n"),
     )
 }
 
@@ -262,7 +262,7 @@ fn has_vi_files(dir: &Path, depth: usize) -> bool {
     })
 }
 
-/// Create <parent>/<name>/ from a template (main.vi, config.vi, …, assets/, .gitignore, README.md), then open it.
+/// Create <parent>/<name>/ from a template (src/main.vi, src/config.vi, …, assets/, .gitignore, README.md), then open it.
 #[tauri::command]
 pub fn project_create(app: AppHandle, state: State<ProjectState>, parent: String, name: String, template: Option<String>) -> Result<ProjectInfo, String> {
     let name = name.trim();
@@ -285,7 +285,7 @@ pub fn project_create(app: AppHandle, state: State<ProjectState>, parent: String
 pub fn project_init(app: AppHandle, state: State<ProjectState>, template: Option<String>) -> Result<ProjectInfo, String> {
     let root = current_root(&state)?;
     if has_vi_files(&root, 0) {
-        return Err("This folder already has .vi files, so it is a Vi project already. Open main.vi to start.".into());
+        return Err("This folder already has .vi files, so it is a Vi project already. Open src/main.vi (or main.vi) to start.".into());
     }
     let name = root.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "My app".into());
     write_project(&templates_dir(&app)?, &root, &name, template.as_deref())?;
@@ -466,10 +466,11 @@ mod tests {
     fn every_template_has_main_and_config_with_the_name_placeholder() {
         for id in ["blank", "counter", "todo", "tictactoe", "comet"] {
             let dir = repo_templates().join(id);
-            assert!(dir.join("main.vi").is_file(), "{id}/main.vi");
-            let config = fs::read_to_string(dir.join("config.vi")).unwrap_or_else(|_| panic!("{id}/config.vi"));
-            assert!(config.contains("app_name: \"{{app_name}}\""), "{id}/config.vi names the app");
-            assert!(fs::read_to_string(dir.join("main.vi")).unwrap().contains("import config.vi"), "{id}/main.vi imports config.vi");
+            let src = dir.join("src");
+            assert!(src.join("main.vi").is_file(), "{id}/src/main.vi");
+            let config = fs::read_to_string(src.join("config.vi")).unwrap_or_else(|_| panic!("{id}/src/config.vi"));
+            assert!(config.contains("name: \"{{app_name}}\""), "{id}/src/config.vi names the app");
+            assert!(!dir.join("main.vi").exists(), "{id}: no main.vi outside src/");
         }
     }
 
@@ -477,11 +478,11 @@ mod tests {
     fn new_projects_are_written_from_a_template() {
         let dir = scratch("create");
         write_project(&repo_templates(), &dir, "My \"Shop\"", Some("todo")).unwrap();
-        let config = fs::read_to_string(dir.join("config.vi")).unwrap();
-        assert!(config.contains("app_name: \"My 'Shop'\""), "{config}");
+        let config = fs::read_to_string(dir.join("src").join("config.vi")).unwrap();
+        assert!(config.contains("name: \"My 'Shop'\""), "{config}");
         assert!(!config.contains("{{app_name}}"));
-        assert!(dir.join("main.vi").is_file());
-        assert!(dir.join("components").join("task_row.vi").is_file());
+        assert!(dir.join("src").join("main.vi").is_file());
+        assert!(dir.join("src").join("components").join("task_row.vi").is_file());
         assert!(dir.join("assets").join("icon.png").is_file());
         assert!(dir.join("assets").join("splash.png").is_file());
         assert_eq!(fs::read_to_string(dir.join(".gitignore")).unwrap(), ".vi/\n");
@@ -490,7 +491,7 @@ mod tests {
         // the default is the blank template; unknown or odd ids are refused
         let blank = scratch("blank");
         write_project(&repo_templates(), &blank, "x", None).unwrap();
-        assert!(blank.join("config.vi").is_file());
+        assert!(blank.join("src").join("config.vi").is_file());
         assert!(write_project(&repo_templates(), &blank, "x", Some("nope")).is_err());
         assert!(write_project(&repo_templates(), &blank, "x", Some("../counter")).is_err());
         let _ = fs::remove_dir_all(&dir);
@@ -506,7 +507,7 @@ mod tests {
         assert!(!has_vi_files(&dir, 0));
         write_project(&repo_templates(), &dir, "Folder", None).unwrap();
         assert_eq!(fs::read_to_string(dir.join("README.md")).unwrap(), "mine");
-        assert!(fs::read_to_string(dir.join("config.vi")).unwrap().contains("app_name: \"Folder\""));
+        assert!(fs::read_to_string(dir.join("src").join("config.vi")).unwrap().contains("name: \"Folder\""));
         let _ = fs::remove_dir_all(&dir);
     }
 

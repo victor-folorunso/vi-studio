@@ -33,25 +33,30 @@ describe('project templates', () => {
     describe(id, () => {
       const files = project(id);
 
-      it('main.vi compiles with no diagnostics at all, and type-checks', () => {
-        const r = compile(files['main.vi']!, { fileName: 'main.vi', files });
+      const listFiles = () => Object.keys(files);
+
+      it('src/main.vi compiles with no diagnostics at all, and type-checks', () => {
+        const r = compile(files['src/main.vi']!, { fileName: 'src/main.vi', files, listFiles });
         expect(r.diagnostics).toEqual([]);
         expect(r.kind).toBe('app');
         expect(typecheckApp(r.files['App.tsx']!)).toEqual([]);
-        expect(r.files['App.tsx']).toContain("app_name: 'Test App'");
+        expect(r.files['App.tsx']).toContain('Test App');
       });
 
-      it('keeps its settings in config.vi and splits the app into files', () => {
-        const raw = readFileSync(join(root, id, 'config.vi'), 'utf8');
-        expect(raw).toContain('app_name: "{{app_name}}"');
-        expect(files['main.vi']).toMatch(/^import config\.vi$/m);
+      it('keeps its settings in src/config.vi, needs no imports and splits the app into files', () => {
+        const raw = readFileSync(join(root, id, 'src', 'config.vi'), 'utf8');
+        expect(raw).toContain('name: "{{app_name}}"');
+        for (const [path, src] of Object.entries(files)) {
+          expect(path.startsWith('src/'), path).toBe(true);
+          expect(src, path).not.toMatch(/^(from \S+ )?import /m);
+        }
         expect(Object.keys(files).length).toBeGreaterThanOrEqual(2);
       });
 
       it('every other file is a clean library', () => {
         for (const [path, src] of Object.entries(files)) {
-          if (path === 'main.vi') continue;
-          const r = compile(src, { fileName: path, files, library: true });
+          if (path === 'src/main.vi') continue;
+          const r = compile(src, { fileName: path, files, listFiles, library: true });
           expect(r.diagnostics.filter((d) => !d.file || d.file === path), path).toEqual([]);
         }
       });

@@ -13,9 +13,9 @@ export interface Frame {
   h?: number;      // inner height in dp, when known
   fixedH: boolean; // height is definite (children may flex / centre vertically)
   row: boolean;    // children are laid out left → right
-  justify?: 'flex-start' | 'center' | 'flex-end'; // horizontal align_children of the parent (for <Row>)
-  gap?: number;    // the parent's children_padding (for <Row>)
   screen?: boolean; // a whole screen: its container fills it unless it sets its own size
+  gap?: number;     // the parent's space_between (also the gap between the cells of a repeat grid)
+  spread?: string;  // the parent's arrange spread: 'spread' | 'even' (grids spread their cells too)
 }
 
 /** The largest corner radius of a sqircle (a 30 x 30 button gets about 7, a big card 28). */
@@ -171,8 +171,9 @@ export function boxLayout(a: Attrs, frame: Frame, measured?: { w: number; h: num
   // as in the legacy generator (which used % of the screen width for both).
   const W0 = dim(a.width, frame.w, 'width');
   const W: Dim = W0.kind === 'auto' && block && !frame.row ? { kind: 'max' } : W0;
-  const H = dim(a.height, frame.w, 'height');
-  const scroll = a.scrollable === true || a.type === 'scroller';
+  // `size: w, h` gives the height out of the parent's HEIGHT; old `height` is out of its width.
+  const H = a._size_h !== undefined ? dim(a._size_h, frame.h, 'size') : dim(a.height, frame.w, 'height');
+  const scroll = a.scrollable === true;
   const margin = edges(a.margin, 'margin') ?? [0, 0, 0, 0];
 
   // sizes
@@ -228,29 +229,42 @@ export function boxLayout(a: Attrs, frame: Frame, measured?: { w: number; h: num
   Object.assign(style, selfAlign(a.align_self, frame, own));
   Object.assign(style, position(a.position, frame, own));
 
-  // children area: self_padding_* + children_padding_* (drawn as a coloured border when children_padding_color is set)
+  // children area: self_padding_* (from space_inside)
   const side = (k: string) => num(a[k], k) ?? 0;
-  const self = [side('self_padding_top'), side('self_padding_right'), side('self_padding_bottom'), side('self_padding_left')];
-  const kids = [side('children_padding_top'), side('children_padding_right'), side('children_padding_bottom'), side('children_padding_left')];
-  const ringColor = toColor(a.children_padding_color);
-  const pad = self.map((s, i) => s + kids[i]) as [number, number, number, number];
-  const dir = String(a.children_direction ?? '');
-  if (dir && !['row', 'horizontal', 'column', 'vertical'].includes(dir)) warnOnce(`dir:${dir}`, `children_direction must be row or column, not "${dir}"`);
-  const row = dir === 'row' || dir === 'horizontal' || (a.type === 'scroller' && dir !== 'column' && dir !== 'vertical');
+  const pad = [side('self_padding_top'), side('self_padding_right'), side('self_padding_bottom'), side('self_padding_left')] as [number, number, number, number];
+  const row = a.children_direction === 'row';
   const { style: alignStyle, textAlign } = childAlign(a.align_children, row);
+  if (a._spread === 'spread') alignStyle.justifyContent = 'space-between';
+  else if (a._spread === 'even') alignStyle.justifyContent = 'space-evenly';
   const inner: Style = {
     flexDirection: row ? 'row' : 'column',
     ...alignStyle,
-    paddingTop: self[0], paddingRight: self[1], paddingBottom: self[2], paddingLeft: self[3],
+    paddingTop: pad[0], paddingRight: pad[1], paddingBottom: pad[2], paddingLeft: pad[3],
   };
-  if (ringColor) {
-    Object.assign(inner, { borderColor: ringColor, borderTopWidth: kids[0], borderRightWidth: kids[1], borderBottomWidth: kids[2], borderLeftWidth: kids[3] });
-  } else {
-    Object.assign(inner, { paddingTop: pad[0], paddingRight: pad[1], paddingBottom: pad[2], paddingLeft: pad[3] });
-  }
   const gap = num(a.children_padding, 'children_padding');
   if (gap !== undefined) inner.gap = gap;
 
+  Object.assign(style, looks(a));
+
   const fixedH = !scroll && (H.kind === 'num' || (H.kind === 'max' && (frame.fixedH || frame.h !== undefined)));
   return { style, inner, textAlign, px, pad, fixedH, row };
+}
+
+/** shadow, see_through, flip, tilt → style. */
+export function looks(a: Attrs): Style {
+  const s: Style = {};
+  if (a.shadow === true || a.shadow === 'true') {
+    Object.assign(s, { shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 });
+  }
+  const see = num(a.see_through, 'see_through');
+  if (see !== undefined) s.opacity = Math.min(1, Math.max(0, 1 - see / 100));
+  const flip = num(a.flip, 'flip'), tilt = num(a.tilt, 'tilt');
+  if (flip !== undefined || tilt !== undefined) {
+    const t: Style[] = [{ perspective: 800 }];
+    if (flip !== undefined) t.push({ rotateY: `${flip}deg` });
+    if (tilt !== undefined) t.push({ rotateX: `${tilt}deg` });
+    s.transform = t;
+    s.backfaceVisibility = 'visible';
+  }
+  return s;
 }

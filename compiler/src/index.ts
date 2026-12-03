@@ -22,7 +22,7 @@ export type { Token, TokenType } from './token';
 export { VI_KEYWORDS } from './token';
 export { tokenize } from './lexer';
 export { parse } from './parser';
-export { link, importPaths, scanImports, normalizeImportPath, rewriteImports, type ProjectFiles, type LinkResult } from './link';
+export { link, isProjectViFile, isProjectJsFile, scanJsExports, type ProjectFiles, type LinkResult } from './link';
 export { pickEntry, type Entry, type GenerateOptions } from './codegen';
 /** Editor intelligence (completions, hover, rename, …). See docs/ARCHITECTURE.md §5. */
 export * as service from './service';
@@ -32,13 +32,18 @@ export interface CompileOptions {
   fileName?: string;
   /**
    * The other .vi files of the project (path relative to the project root → source), or a
-   * reader. Needed for `import`; files that are never imported are ignored.
+   * reader. Used with `listFiles`.
    */
   files?: ProjectFiles;
+  /**
+   * Every file of the project (paths relative to the project root). When given, all the
+   * project's .vi files are merged and every name is visible everywhere (no imports needed).
+   */
+  listFiles?: () => string[];
   /** Snippets: run the top-level container (or function) even without `main`. */
   autoMain?: boolean;
   /**
-   * The file is a library other files import, not the project's entry: no "Nothing to run"
+   * The file is one of the project's other files, not its entry: no "Nothing to run"
    * error when it has no `main` (it still gets every other check).
    */
   library?: boolean;
@@ -58,7 +63,7 @@ export interface CompileResult {
   ok: boolean;
   /** 'app' (a screen), 'console' (a main function only) or null when nothing can run. */
   kind: 'app' | 'console' | null;
-  /** Imported files that were merged in (project-relative paths). */
+  /** Other project files that were merged in (project-relative paths). */
   imports: string[];
 }
 
@@ -68,11 +73,13 @@ export function compile(source: string, options: CompileOptions = {}): CompileRe
   try {
     const tokens = tokenize(source);
     program = parse(tokens);
-    const linked = link(program, file, options.files ?? {});
+    const linked = link(program, file, options.files ?? {}, options.listFiles?.());
     const { files, diagnostics, entry } = generate(linked.program, { autoMain: options.autoMain, library: options.library });
     const withFile = [...linked.diagnostics, ...diagnostics].map((d) => ({ ...d, file: d.file ?? file }));
     const ok = !withFile.some((d) => d.severity === 'error');
     const kind = entry.container ? 'app' : entry.fn ? 'console' : null;
+    // the project's JavaScript files sit next to App.tsx in the preview (App.tsx imports them)
+    if (kind === 'app') Object.assign(files, linked.js);
     return { files: ok && kind ? files : {}, diagnostics: withFile, program, ok, kind, imports: linked.files };
   } catch (e) {
     const diagnostic: Diagnostic =

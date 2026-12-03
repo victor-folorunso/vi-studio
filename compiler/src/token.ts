@@ -28,7 +28,6 @@ export type TokenType =
   | 'minus' // -
   | 'multiply' // *
   | 'divide' // /
-  | 'not' // !
   | 'gt' // >
   | 'lt' // <
   // Punctuation
@@ -55,13 +54,11 @@ export const VI_KEYWORDS: ReadonlySet<string> = new Set([
   'return',
   'true',
   'false',
+  'empty',
   'and',
   'or',
   'not',
-  'all',
-  'range',
   'to',
-  'event_listeners',
 ]);
 
 /**

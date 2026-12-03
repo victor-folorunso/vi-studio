@@ -8,9 +8,9 @@
  */
 import type { Attribute, ContainerDef, Expr, FunctionDef, Loc, MemberExpr, Program, Stmt } from '../ast';
 import { childrenAttr, collectLocals, inlineContainers } from '../codegen/analysis';
-import { INSTANCE_RE, KEYWORD_ATTRS } from '../codegen/names';
+import { KEYWORD_ATTRS } from '../codegen/names';
 import { eachStmt, varNames } from '../codegen/walk';
-import { ATTRIBUTE_NAMES, BUILTINS, COLOR_NAMES, DIRECTIONS, FONTS, ICONS, SHAPES, SPECIAL_VALUES, TYPES } from '../vocab';
+import { ATTRIBUTE_NAMES, BUILTINS, COLOR_NAMES, DIRECTIONS, FONTS, ICONS, SHAPES, SPECIAL_VALUES } from '../vocab';
 import { type Scan, tokenFrom } from './scan';
 import { cmpPos, loc } from './util';
 
@@ -87,11 +87,9 @@ export type OccRole =
   | 'attribute'
   | 'configKey'
   | 'splashKey'
-  | 'styleKey'
   | 'value'
   | 'builtin'
   | 'method'
-  | 'instance'
   | 'children'
   | 'repeat'
   | 'property'
@@ -141,11 +139,15 @@ export interface SymbolTable {
   global: Scope;
 }
 
+/** `index`, `x` and `y` inside a container that has `repeat:` (the copy's number, column and row). */
+export function repeatWord(name: string, c: { container?: Sym | null }): boolean {
+  return (name === 'index' || name === 'x' || name === 'y') && !!c.container?.attributes?.some((a) => a.name === 'repeat');
+}
+
 const VALUE_WORDS: ReadonlySet<string> = new Set([
   ...COLOR_NAMES,
   ...SPECIAL_VALUES.map((v) => v.name),
   ...SHAPES.map((v) => v.name),
-  ...TYPES.map((v) => v.name),
   ...FONTS.map((v) => v.name),
   ...DIRECTIONS.map((v) => v.name),
   ...ICONS,
@@ -367,8 +369,8 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
       symOcc(e.loc, e.name, sym);
       return sym;
     }
-    if (c.keywords || VALUE_WORDS.has(e.name) || c.attr === 'id') occ({ loc: e.loc, name: e.name, role: 'value', attr: c.attr });
-    else if (e.name === 'repeat_by') occ({ loc: e.loc, name: e.name, role: 'repeat' });
+    if (c.keywords || VALUE_WORDS.has(e.name)) occ({ loc: e.loc, name: e.name, role: 'value', attr: c.attr });
+    else if (repeatWord(e.name, c)) occ({ loc: e.loc, name: e.name, role: 'repeat' });
     else occ({ loc: e.loc, name: e.name, role: 'unknown', attr: c.attr });
     return null;
   };
@@ -401,10 +403,8 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
       case 'kvpair': {
         if (typeof e.key === 'string') {
           const kl = nameLocAt(e.loc.line, e.loc.col, e.key);
-          if (c.attr === 'event_listeners') occ({ loc: kl, name: e.key, role: 'attribute', owner: c.container });
-          else if (c.attr === 'text_content_style') occ({ loc: kl, name: e.key, role: 'styleKey' });
-          else occ({ loc: kl, name: e.key, role: 'property' });
-          expr(e.value, c.attr === 'event_listeners' ? { ...c, attr: e.key } : c);
+          occ({ loc: kl, name: e.key, role: 'property' });
+          expr(e.value, c);
         } else {
           expr(e.key, c);
           expr(e.value, c);
@@ -422,6 +422,9 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
         expr(e.condition, c);
         expr(e.thenExpr, c);
         expr(e.elseExpr, c);
+        return null;
+      case 'duration':
+        expr(e.value, c);
         return null;
       case 'member':
         return member(e, c);
@@ -458,18 +461,15 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
         const dot = i >= 0 ? scanned.tokens[i] : null;
         const mt = dot && dot.text === '.' ? scanned.tokens[i + 1] : null;
         if (mt && mt.text === e.method) occ({ loc: loc(mt.line, mt.col, mt.endLine, mt.endCol), name: e.method, role: 'method', owner: target });
-        if (e.method === 'id' && target) {
-          for (const a of e.args) {
-            if (a.kind === 'var' && !lookupScope(c.scope, a.name) && !vars.has(a.name)) occ({ loc: a.loc, name: a.name, role: 'value', attr: 'id' });
-            else expr(a, { ...c, keywords: false });
-          }
-          return target;
-        }
         for (const a of e.args) expr(a, { ...c, keywords: false });
-        return null;
+        // `cell.at(1, 1)` is one copy of the container
+        return e.method === 'at' ? target : null;
       }
       case 'inline_container':
         walkInline(e.container, c);
+        return null;
+      case 'action':
+        stmts(e.body, { ...c, keywords: false }, new Set());
         return null;
     }
   };
@@ -484,11 +484,6 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
     const fl = loc(e.loc.endLine, e.loc.endCol - e.field.length, e.loc.endLine, e.loc.endCol);
     const o = e.object;
     if (o.kind === 'var' && !lookupScope(c.scope, o.name)) {
-      if (o.name === 'repeat_by' && !vars.has('repeat_by')) {
-        occ({ loc: o.loc, name: o.name, role: 'repeat' });
-        occ({ loc: fl, name: e.field, role: 'repeat' });
-        return null;
-      }
       if (o.name === 'config' && !vars.has('config')) {
         if (config) symOcc(o.loc, 'config', config);
         else occ({ loc: o.loc, name: 'config', role: 'value' });
@@ -498,10 +493,6 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
     }
     const target = expr(o, { ...c, keywords: false });
     if (target) {
-      if (INSTANCE_RE.test(e.field)) {
-        occ({ loc: fl, name: e.field, role: 'instance', owner: target });
-        return target;
-      }
       if (e.field === 'children') {
         occ({ loc: fl, name: e.field, role: 'children', owner: target });
         return target;
@@ -549,12 +540,18 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
     });
     const out = new Set<string>();
     for (const a of attrs) {
-      if (a.name === 'item' || (!ATTRIBUTE_NAMES.has(a.name) && !a.name.startsWith('on_') && used.has(a.name))) out.add(a.name);
+      if ((!ATTRIBUTE_NAMES.has(a.name) && !a.name.startsWith('on_') && used.has(a.name))) out.add(a.name);
     }
     return out;
   };
 
   const declareBindings = (scope: Scope, owner: Sym, attrs: Attribute[], bindings: Set<string>, c: WCtx): void => {
+    // `repeat: task in tasks` → `task` is one item of `tasks` in each copy
+    const rep = attrs.find((a) => a.name === 'repeat')?.value;
+    if (rep?.kind === 'binary' && rep.op === 'in' && rep.left.kind === 'var' && !scope.names.has(rep.left.name)) {
+      const v = rep.left;
+      scope.names.set(v.name, mk(v.name, 'local', v.loc, v.loc, { isForVar: true, iterable: rep.right, valueCtx: c, parent: owner }));
+    }
     for (const a of attrs) {
       if (!bindings.has(a.name) || scope.names.has(a.name)) continue;
       const b = mk(a.name, 'local', a.nameLoc, a.loc, { isBinding: true, parent: owner, value: a.value, valueCtx: c });
@@ -614,10 +611,6 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
     }
     if (a.name === 'children') {
       childrenWalk(a.value, { ...c, attr: 'children' });
-      return;
-    }
-    if (a.name === 'id' && a.value.kind === 'var' && !lookupScope(c.scope, a.value.name)) {
-      occ({ loc: a.value.loc, name: a.value.name, role: 'value', attr: 'id' });
       return;
     }
     expr(a.value, { ...c, attr: a.name, keywords: KEYWORD_ATTRS.has(a.name) });
@@ -778,10 +771,6 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
         } else target = expr(t, c);
         for (const a of st.attributes) {
           occ({ loc: a.nameLoc, name: a.name, role: 'attribute', owner: target, write: true });
-          if (a.name === 'id' && a.value.kind === 'var' && !lookupScope(c.scope, a.value.name)) {
-            occ({ loc: a.value.loc, name: a.value.name, role: 'value', attr: 'id' });
-            continue;
-          }
           expr(a.value, { ...c, attr: a.name, keywords: KEYWORD_ATTRS.has(a.name) });
         }
         return;
@@ -933,7 +922,6 @@ export type VType =
   | { k: 'object'; keys: Map<string, VType | null> }
   | { k: 'container'; sym: Sym }
   | { k: 'config' }
-  | { k: 'repeat' }
   | { k: 'string' }
   | { k: 'number' }
   | { k: 'boolean' };
@@ -1014,7 +1002,7 @@ export function inferExpr(t: SymbolTable, e: Expr, c: WCtx, depth = 0): VType | 
   if (depth > 40) return null;
   switch (e.kind) {
     case 'literal':
-      return { k: e.valueType } as VType;
+      return e.valueType === 'empty' ? null : ({ k: e.valueType } as VType);
     case 'template':
       return { k: 'string' };
     case 'array': {
@@ -1037,17 +1025,16 @@ export function inferExpr(t: SymbolTable, e: Expr, c: WCtx, depth = 0): VType | 
       return { k: 'object', keys };
     }
     case 'var': {
-      if (e.name === 'repeat_by') return { k: 'repeat' };
       const s = resolveIn(t, e.name, c);
+      if (!s && repeatWord(e.name, c)) return { k: 'number' };
       return s ? inferSym(t, s, depth + 1) : null;
     }
     case 'member': {
-      if (e.object.kind === 'var' && e.object.name === 'repeat_by' && e.field === 'index') return { k: 'number' };
       const o = inferExpr(t, e.object, c, depth + 1);
       if (!o) return null;
       if (o.k === 'object') return o.keys.get(e.field) ?? null;
       if (o.k === 'container') {
-        if (INSTANCE_RE.test(e.field) || e.field === 'children') return o;
+        if (e.field === 'children') return o;
         const local = o.sym.locals?.get(e.field);
         if (local) return { k: 'container', sym: local };
       }
@@ -1059,13 +1046,13 @@ export function inferExpr(t: SymbolTable, e: Expr, c: WCtx, depth = 0): VType | 
       return null;
     }
     case 'method_call': {
-      if (e.method === 'id') return inferExpr(t, e.object, c, depth + 1);
+      if (e.method === 'at') return inferExpr(t, e.object, c, depth + 1);
       if (e.method === 'index') return { k: 'number' };
       return null;
     }
     case 'call': {
       if (e.callee.kind !== 'var') return null;
-      if (e.callee.name === 'length' || e.callee.name === 'random') return { k: 'number' };
+      if (e.callee.name === 'random') return { k: 'number' };
       if (e.callee.name === 'range') return { k: 'array', elem: { k: 'number' } };
       if (e.callee.name === 'rgb') return { k: 'string' };
       return null;
@@ -1076,6 +1063,8 @@ export function inferExpr(t: SymbolTable, e: Expr, c: WCtx, depth = 0): VType | 
       return e.op === 'not' ? { k: 'boolean' } : { k: 'number' };
     case 'ternary':
       return inferExpr(t, e.thenExpr, c, depth + 1) ?? inferExpr(t, e.elseExpr, c, depth + 1);
+    case 'duration':
+      return { k: 'number' };
     default:
       return null;
   }
@@ -1092,8 +1081,6 @@ export function describeType(ty: VType | null): string {
       return `container ${ty.sym.name}`;
     case 'config':
       return 'config';
-    case 'repeat':
-      return 'repeat_by';
     default:
       return ty.k;
   }

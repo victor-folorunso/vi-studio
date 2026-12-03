@@ -162,7 +162,7 @@ export const api = {
   unwatch: () => invoke<void>('ws_unwatch'),
   exportExpo: (dest: string) => invoke<string>('ws_export_expo', { dest }),
   /** Write app.json / eas.json for a store build; returns the folder to run `eas build` in. */
-  buildPrepare: (manifest: { name: string; id: string; version: string; slug: string; icon: string | null; splash: { color: string; image: string | null } | null }) =>
+  buildPrepare: (manifest: { name: string; id: string; version: string; slug: string; icon: string | null; splash: { color: string; image: string | null } | null; scheme: string | null; website: string | null; ads: { android: string; ios: string } | null; mapsKey: string | null }) =>
     invoke<string>('build_prepare', { manifest }),
 
   // Local AI (see src-tauri/src/ai.rs)

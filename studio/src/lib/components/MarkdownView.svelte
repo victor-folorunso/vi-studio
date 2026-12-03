@@ -6,6 +6,8 @@
   import { preview } from '$lib/stores/preview.svelte';
   import { notify } from '$lib/stores/ui.svelte';
   import { clipboardWrite } from '$lib/tauri';
+  import { mount, unmount, tick as settle } from 'svelte';
+  import ArrangeDemo from './ArrangeDemo.svelte';
 
   let { lessonId = null, path = null }: { lessonId?: string | null; path?: string | null } = $props();
 
@@ -39,6 +41,26 @@
     return () => (cancelled = true);
   });
 
+  // Interactive demos (```vi-demo blocks): mounted into their placeholders after each render.
+  let article: HTMLElement | undefined = $state();
+  $effect(() => {
+    void html;
+    if (!article) return;
+    const mounted: Array<ReturnType<typeof mount>> = [];
+    let gone = false;
+    settle().then(() => {
+      if (gone || !article) return;
+      for (const el of article.querySelectorAll<HTMLElement>('.vi-demo[data-demo="arrange"]')) {
+        el.replaceChildren();
+        mounted.push(mount(ArrangeDemo, { target: el }));
+      }
+    });
+    return () => {
+      gone = true;
+      for (const m of mounted) unmount(m);
+    };
+  });
+
   async function onClick(e: MouseEvent) {
     const btn = (e.target as HTMLElement).closest('button[data-action]') as HTMLButtonElement | null;
     if (btn) {
@@ -69,7 +91,7 @@
 
 <div class="reader-scroll" bind:this={scroller}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
-  <article class="md" onclick={onClick}>
+  <article class="md" onclick={onClick} bind:this={article}>
     {#if lesson}<div class="crumb">{lesson.section} · Lesson {index + 1} of {LESSONS.length}</div>{/if}
     {@html html}
     {#if lesson}

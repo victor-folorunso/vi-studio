@@ -1,5 +1,4 @@
-// Text styling: text_font / text_font_size / text_color, the array syntax
-// text_content_style: [font: bold, font_size: 16, color: blue], and legacy text_content_font.
+// Text styling: text_font / text_font_size / text_color (normalize() makes them from text_style).
 
 import { warnOnce } from '../store';
 import type { Attrs } from '../types';
@@ -38,20 +37,9 @@ function applyColor(out: Style, v: unknown): void {
   if (c) out.color = c;
 }
 
-/** Own text style of a container (without inheritance). Separate attributes win over the array syntax. */
+/** Own text style of a container (without inheritance). */
 export function textStyle(a: Attrs): Style {
   const out: Style = {};
-  applyFont(out, a.text_content_font);
-  let s = a.text_content_style;
-  if (Array.isArray(s)) s = Object.assign({}, ...s.filter((x) => x && typeof x === 'object'));
-  if (s && typeof s === 'object') {
-    const o = s as Attrs;
-    applyFont(out, o.font);
-    applySize(out, o.font_size ?? o.size, 'text_content_style.font_size');
-    applyColor(out, o.color ?? o.text_color);
-  } else if (s !== undefined) {
-    warnOnce('text_content_style', 'text_content_style must look like [font: bold, font_size: 16, color: blue]');
-  }
   applyFont(out, a.text_font);
   applySize(out, a.text_font_size, 'text_font_size');
   applyColor(out, a.text_color);

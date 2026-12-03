@@ -16,6 +16,13 @@
       .sort(([a], [b]) => a.localeCompare(b)),
   );
   const total = $derived(groups.reduce((n, [, ds]) => n + ds.length, 0));
+  /** Problems the editor can fix in one click (see compiler/src/service/codeActions.ts). */
+  const FIXABLE = new Set(['codegen/unknown-container', 'codegen/unknown-function', 'codegen/unknown-attribute', 'codegen/missing-main', 'link/local-import', 'codegen/duplicate-attribute', 'parse/expected-colon']);
+  async function fix(path: string, d: { line: number; col: number; endLine: number; endCol: number }) {
+    await editor.reveal(path, d.line, d.col, d.endLine === d.line ? d.endCol : undefined);
+    // reveal moves the cursor a moment later; then open the fix menu there
+    setTimeout(() => editor.action('editor.action.quickFix'), 90);
+  }
 </script>
 
 <div class="problems" class:compact>
@@ -35,12 +42,17 @@
       </button>
       {#if !collapsed[path]}
         {#each ds as d, i (i)}
-          <button class="item" onclick={() => editor.reveal(path, d.line, d.col, d.endLine === d.line ? d.endCol : undefined)}>
-            <i class="ti {d.severity === 'error' ? 'ti-circle-x err' : d.severity === 'warning' ? 'ti-alert-triangle warn' : 'ti-info-circle info'}"></i>
-            <span class="msg">{d.message}</span>
-            {#if d.code}<span class="code">{d.code}</span>{/if}
-            <span class="loc">[Ln {d.line}, Col {d.col}]</span>
-          </button>
+          <div class="row">
+            <button class="item" onclick={() => editor.reveal(path, d.line, d.col, d.endLine === d.line ? d.endCol : undefined)}>
+              <i class="ti {d.severity === 'error' ? 'ti-circle-x err' : d.severity === 'warning' ? 'ti-alert-triangle warn' : 'ti-info-circle info'}"></i>
+              <span class="msg">{d.message}</span>
+              {#if d.code}<span class="code">{d.code}</span>{/if}
+              <span class="loc">[Ln {d.line}, Col {d.col}]</span>
+            </button>
+            {#if d.code && FIXABLE.has(d.code)}
+              <button class="fix" title="Show the ways to fix this" onclick={() => fix(path, d)}><i class="ti ti-bulb"></i>Fix</button>
+            {/if}
+          </div>
         {/each}
       {/if}
     {:else}
@@ -61,7 +73,12 @@
   .fhead small { color: var(--text-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cnt { margin-left: auto; margin-right: 10px; font-size: 10px; background: var(--bg-4); border-radius: 8px; padding: 0 6px; }
   .item { width: 100%; min-height: 22px; display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 34px; background: none; border: none; color: var(--text-2); text-align: left; font-size: 12px; }
-  .item:hover { background: rgba(255,255,255,0.03); color: var(--text); }
+  .row { display: flex; align-items: center; }
+  .row:hover { background: rgba(255,255,255,0.03); }
+  .row .item { flex: 1; min-width: 0; }
+  .item:hover { color: var(--text); }
+  .fix { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 18px; margin-right: 8px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--bg-3); color: var(--text-2); font-size: 11px; cursor: pointer; }
+  .fix:hover { color: var(--text); }
   .msg { flex: 1; min-width: 0; }
   .compact .msg { white-space: normal; }
   .code, .loc { color: var(--text-3); font-size: 11px; font-family: var(--mono); white-space: nowrap; }

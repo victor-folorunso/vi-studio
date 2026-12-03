@@ -1,8 +1,8 @@
 # Vi Language: Complete Examples
 
-Example 1 fits in one file, like the snippets in the lessons. Examples 2 to 5 are the Vi Studio
-project templates, split into files the way real apps are: `main.vi` puts the screen together,
-`config.vi` holds the app settings, and data, colours and components each have their own file.
+Example 1 fits in one file, like the examples in the lessons. Examples 2 to 5 are the Vi Studio
+project templates, split into files the way real apps are: `src/main.vi` puts the screen together,
+`src/config.vi` holds the app settings, and data, colours and components each have their own file.
 (They are written from `templates/` by `docs/tools/build-examples.mjs`.)
 
 ---
@@ -10,78 +10,66 @@ project templates, split into files the way real apps are: `main.vi` puts the sc
 ## Example 1: Counter App
 
 ```vi
-<# Data #>
-current_index = 0
+# Data
+count = 0
 
-<# Functions #>
-increment_counter():
-  current_index = current_index + 1
+# Functions
+increment():
+  count = count + 1
 
-<# Main App #>
+# The screen
 main main_screen:
   color: white
-  height: max
-  width: max
-  children: [header, body]
-
-header:
-  height: 12
-  width: max
-  color: purple[300]
-  align_children: center
-  children: [header_text]
-
-header_text:
-  text_content: "Simple Counter App"
-  text_font: bold
-  text_font_size: 16
-
-body:
-  height: max
-  width: max
-  children: [counter, fab]
-
-counter:
-  width: 30
-  height: 30
-  align_self: center
-  align_children: center
-  text_content: "{current_index}"
-  color: purple[300]
-  shape: sqircle
-
-fab:
-  width: 15
-  height: 15
-  shape: circle
-  color: blue
-  align_self: bottom, right
-  align_children: center
-  children: [icon_container]
-
-icon_container:
-  type: icon
-  icon: "plus"
-  color: white
-  on_click: increment_counter()
+  children:
+    header:
+      size: max, 12
+      color: purple[300]
+      arrange: center
+      children:
+        header_text:
+          text: "Simple Counter App"
+          text_style: 16, bold
+    body:
+      size: max, max
+      arrange: center
+      children:
+        counter:
+          size: 30
+          shape: rounded
+          color: purple[600]
+          arrange: center
+          text: "{count}"
+          text_style: 32, white
+        fab:
+          place: bottom right
+          size: 15
+          space_around: 16
+          shape: circle
+          color: blue
+          arrange: center
+          on_tap: increment()
+          children:
+            plus:
+              icon: plus
+              text_style: 28, white
 ```
 
 ---
 
 ## Example 2: Counter With a Goal
 
-The **Counter** template: the counter from *Your first app*, grown into a small app. The count and its functions live in `counter.vi`, the colours in `theme.vi`, and each piece of the screen in `components/`. `main.vi` only puts the pieces together. Two spaces with `height: max` share the free room, so the card floats in the middle and the buttons sit near your thumb.
+The **Counter** template: the counter from *Your first app*, grown into a small app. The count and its functions live in `src/counter.vi`, the colours in `src/theme.vi`, and each piece of the screen in `src/components/`. `src/main.vi` only puts the pieces together; every file sees the names in every other file, so there are no imports. Two spaces with `size: max` share the free room, so the card floats in the middle and the buttons sit near your thumb.
 
 ```
-main.vi
-config.vi
-counter.vi
-theme.vi
-components/progress_card.vi
-components/round_button.vi
+src/main.vi
+src/config.vi
+src/counter.vi
+src/theme.vi
+src/components/progress_card.vi
+src/components/round_button.vi
 ```
 
-### main.vi
+### src/main.vi
 
 ```vi
 <# A counter with a goal.
@@ -89,80 +77,78 @@ components/round_button.vi
    theme.vi     colours
    counter.vi   the count and the functions that change it
    components/  the pieces the screen is built from #>
-import config.vi
-from theme.vi import *
-from counter.vi import reset
-from components/progress_card.vi import progress_card
-from components/round_button.vi import round_button
 
 main home:
   color: page
-  self_padding_top: 24
-  self_padding_left: 20
-  self_padding_right: 20
-  self_padding_bottom: 24
-  children_padding: 24
-  align_children: top, center
-  children: [header, space_above, progress_card, space_below, buttons, reset_link]
+  space_inside: top bottom 24, left right 20
+  space_between: 24
+  arrange: top center
+  children:
+    header
+    space_above
+    progress_card
+    space_below
+    buttons
+    reset_link
 
   header:
-    width: max
-    children_padding: 4
-    children: [eyebrow, title]
+    size: max, auto
+    space_between: 4
+    children:
+      eyebrow
+      title
 
     eyebrow:
-      text_content: "COUNTER"
-      text_font: bold
-      text_font_size: 13
-      text_color: violet
+      text: "COUNTER"
+      text_style: 13, bold, violet
 
     title:
-      text_content: "Today's tally"
-      text_font: bold
-      text_font_size: 30
-      text_color: ink
+      text: "Today's tally"
+      text_style: 30, bold, ink
 
   buttons:
-    width: max
-    children_direction: row
-    children_padding: 20
-    align_children: center
-    children: [round_button(-1, 18, false), round_button(1, 26, true), round_button(5, 18, false)]
+    size: max, auto
+    arrange: row, center
+    space_between: 20
+    children:
+      round_button(-1, 18, false)
+      round_button(1, 26, true)
+      round_button(5, 18, false)
 
   reset_link:
-    type: link
-    text_content: "Start over"
-    text_color: muted
-    on_click: reset()
+    text: "Start over"
+    text_style: muted, underline
+    on_tap: start_over()
 
 <# The two spaces share the free height: the card floats in the middle
    and the buttons sit low, near your thumb. #>
 space_above, space_below:
-  height: max
+  size: auto, max
 ```
 
-### config.vi
+### src/config.vi
 
 ```vi
 <# App settings: name, version, launcher icon, splash screen and screen sizes.
-   main.vi brings them in with `import config.vi`.
+   Every file in src/ can see them, so nothing needs importing.
    Before your first store build, add a store id that never changes again:
      id: com.yourname.myapp #>
 config:
-  app_name: "{{app_name}}"
+  name: "{{app_name}}"
   version: "1.0.0"
-  icon: \assets\icon.png
+  icon: @icon.png
+  text_size: follow_phone
   splash:
     color: white
-    logo: \assets\splash.png
-    duration: 1
+    logo: @splash.png
+    time: 1 second
   screens:
     mobile: 0 to 600
     tablet: 600 to 1200
     desktop: 1200 to max
 ```
 
-### counter.vi
+### src/counter.vi
 
 ```vi
 <# The data and what can change it. No screens here. #>
@@ -174,7 +160,7 @@ change(amount):
   if (count < 0):
     count = 0
 
-reset():
+start_over():
   count = 0
 
 <# How far to the goal, from 0 to 100 #>
@@ -189,7 +175,7 @@ status():
   return "{goal - count} more to reach {goal}"
 ```
 
-### theme.vi
+### src/theme.vi
 
 ```vi
 <# The app's colours, in one place. Change one here and every screen follows. #>
@@ -201,98 +187,88 @@ page = rgb(247, 246, 252)
 track = rgb(230, 227, 243)
 ```
 
-### components/progress_card.vi
+### src/components/progress_card.vi
 
 ```vi
-from theme.vi import *
-from counter.vi import count, goal, progress, status
-
 <# The white card with the big number and a bar that fills up to the goal #>
 progress_card:
-  width: max
+  size: max, auto
   color: white
-  shape: sqircle
-  self_padding_top: 28
-  self_padding_bottom: 28
-  self_padding_left: 24
-  self_padding_right: 24
-  children_padding: 14
-  align_children: center
-  children: [big_number, caption, bar, status_line]
+  shape: rounded
+  space_inside: top bottom 28, left right 24
+  space_between: 14
+  arrange: center
+  children:
+    big_number
+    caption
+    bar
+    status_line
 
   big_number:
-    text_content: "{count}"
-    text_font: bold
-    text_font_size: 88
-    text_color: violet
+    text: "{count}"
+    text_style: 88, bold, violet
 
   caption:
-    text_content: "taps today"
-    text_font_size: 15
-    text_color: muted
+    text: "taps today"
+    text_style: 15, muted
 
   bar:
-    width: max
-    height: 3
-    shape: sqircle
+    size: max, auto
+    arrange: row
+    shape: rounded
     color: track
-    children: [bar_fill]
+    children:
+      bar_fill
 
+    <# Its space_inside makes the bar 8 points tall #>
     bar_fill:
-      width: progress()
-      height: max
-      shape: sqircle
+      size: progress(), auto
+      space_inside: 4
       color: violet
+      shape: rounded
 
   status_line:
-    text_content: status()
-    text_font: semibold
-    text_font_size: 15
-    text_color: ink
+    text: status()
+    text_style: 15, semibold, ink
 ```
 
-### components/round_button.vi
+### src/components/round_button.vi
 
 ```vi
-from theme.vi import *
-from counter.vi import change
-
 <# A round button that changes the count by `amount`.
    The big one (the + 1) is filled; the others are soft. #>
 round_button(amount, size, filled):
-  width: size
-  height: size
-  shape: circle
+  size: size
   color: violet if (filled) else violet_soft
-  align_children: center
-  on_click: change(amount)
-  children: [round_button_label(amount, filled)]
+  shape: circle
+  arrange: center
+  children:
+    round_button_label(amount, filled)
+  on_tap: change(amount)
 
 round_button_label(amount, filled):
-  text_content: "+{amount}" if (amount > 0) else "{amount}"
-  text_font: bold
-  text_font_size: 26 if (filled) else 18
-  text_color: white if (filled) else violet
+  text: "+{amount}" if (amount > 0) else "{amount}"
+  text_style: 26 if (filled) else 18, bold, white if (filled) else violet
 ```
 
 ---
 
 ## Example 3: To-Do App
 
-The **To-do** template. `tasks.vi` holds the list and everything that changes it; the screen is built from a header, an input bar, one card per task (`repeat_by`) and an empty state that shows when the list is empty (`children: [a if (…) else b]`).
+The **To-do** template. `src/tasks.vi` holds the list and everything that changes it; the screen is built from a header, an input bar, one card per task (`repeat: task in tasks`) and an empty state that shows when the list is empty.
 
 ```
-main.vi
-config.vi
-tasks.vi
-theme.vi
-components/empty_state.vi
-components/header.vi
-components/input_bar.vi
-components/task_row.vi
+src/main.vi
+src/config.vi
+src/tasks.vi
+src/theme.vi
+src/components/empty_state.vi
+src/components/header.vi
+src/components/input_bar.vi
+src/components/task_row.vi
 ```
 
-### main.vi
+### src/main.vi
 
 ```vi
 <# A to-do list.
@@ -300,51 +276,48 @@ components/task_row.vi
    theme.vi     colours
    tasks.vi     the list and the functions that change it
    components/  the pieces the screen is built from #>
-import config.vi
-from theme.vi import page
-from tasks.vi import tasks
-from components/header.vi import header
-from components/input_bar.vi import input_bar
-from components/task_row.vi import task_row
-from components/empty_state.vi import empty_state
 
 main home:
   color: page
-  self_padding_top: 24
-  self_padding_left: 20
-  self_padding_right: 20
-  children_padding: 20
-  children: [header, input_bar, task_list]
+  space_inside: top 24, left right 20
+  space_between: 20
+  children:
+    header
+    input_bar
+    task_list
 
   <# Scrolls when the list is longer than the screen #>
   task_list:
-    height: max
-    scrollable: true
-    children: [task_row(tasks) if (length(tasks) > 0) else empty_state]
+    size: auto, max
+    arrange: scroll
+    space_between: 10
+    children:
+      task_row(tasks) if (tasks.count > 0) else empty_state
 ```
 
-### config.vi
+### src/config.vi
 
 ```vi
 <# App settings: name, version, launcher icon, splash screen and screen sizes.
-   main.vi brings them in with `import config.vi`.
+   Every file in src/ can see them, so nothing needs importing.
    Before your first store build, add a store id that never changes again:
      id: com.yourname.myapp #>
 config:
-  app_name: "{{app_name}}"
+  name: "{{app_name}}"
   version: "1.0.0"
-  icon: \assets\icon.png
+  icon: @icon.png
+  text_size: follow_phone
   splash:
     color: white
-    logo: \assets\splash.png
-    duration: 1
+    logo: @splash.png
+    time: 1 second
   screens:
     mobile: 0 to 600
     tablet: 600 to 1200
     desktop: 1200 to max
 ```
 
-### tasks.vi
+### src/tasks.vi
 
 ```vi
 <# The list of tasks and everything that changes it. No screens here. #>
@@ -360,7 +333,7 @@ add_task(text):
     tasks.add({ text: text, done: false })
 
 toggle_task(task):
-  task.done = !task.done
+  task.done = not task.done
 
 delete_task(task):
   tasks.remove(task)
@@ -374,19 +347,19 @@ done_count():
 
 <# How much is done, from 0 to 100 #>
 progress():
-  if (length(tasks) == 0):
+  if (tasks.count == 0):
     return 0
-  return done_count() * 100 / length(tasks)
+  return done_count() * 100 / tasks.count
 
 summary():
-  if (length(tasks) == 0):
+  if (tasks.count == 0):
     return "Nothing on the list"
-  if (done_count() == length(tasks)):
+  if (done_count() == tasks.count):
     return "All done. Time for a break!"
-  return "{done_count()} of {length(tasks)} done"
+  return "{done_count()} of {tasks.count} done"
 ```
 
-### theme.vi
+### src/theme.vi
 
 ```vi
 <# The app's colours, in one place. Change one here and every screen follows. #>
@@ -399,196 +372,176 @@ page = rgb(247, 246, 252)
 track = rgb(230, 227, 243)
 ```
 
-### components/empty_state.vi
+### src/components/empty_state.vi
 
 ```vi
-from theme.vi import *
-
 <# Shown when the list is empty #>
 empty_state:
-  width: max
-  self_padding_top: 48
-  children_padding: 10
-  align_children: center
-  children: [empty_badge, empty_title, empty_text]
+  size: max, auto
+  space_inside: top 48
+  space_between: 10
+  arrange: center
+  children:
+    empty_badge
+    empty_title
+    empty_text
 
   empty_badge:
-    width: 20
-    height: 20
+    size: 20
     shape: circle
     color: violet_soft
-    align_children: center
-    children: [empty_icon]
+    arrange: center
+    children:
+      empty_icon
 
     empty_icon:
-      type: icon
       icon: "check"
-      icon_size: 34
-      color: violet
+      text_style: 34, violet
 
   empty_title:
-    text_content: "You're all clear"
-    text_font: bold
-    text_font_size: 20
-    text_color: ink
+    text: "You're all clear"
+    text_style: 20, bold, ink
 
   empty_text:
-    text_content: "Add a task above to get started."
-    text_font_size: 15
-    text_color: muted
+    text: "Add a task above to get started."
+    text_style: 15, muted
 ```
 
-### components/header.vi
+### src/components/header.vi
 
 ```vi
-from theme.vi import *
-from tasks.vi import progress, summary
-
 <# Title, how much is done, and a bar that fills up #>
 header:
-  width: max
-  children_padding: 6
-  children: [eyebrow, title, summary_line, bar]
+  size: max, auto
+  space_between: 6
+  children:
+    eyebrow
+    title
+    summary_line
+    bar
 
   eyebrow:
-    text_content: "TODAY"
-    text_font: bold
-    text_font_size: 13
-    text_color: violet
+    text: "TODAY"
+    text_style: 13, bold, violet
 
   title:
-    text_content: "My tasks"
-    text_font: bold
-    text_font_size: 32
-    text_color: ink
+    text: "My tasks"
+    text_style: 32, bold, ink
 
   summary_line:
-    text_content: summary()
-    text_font_size: 15
-    text_color: muted
+    text: summary()
+    text_style: 15, muted
 
   bar:
-    width: max
-    height: 2
-    shape: sqircle
+    size: max, auto
+    arrange: row
+    shape: rounded
     color: track
-    margin: [8, 0, 0, 0]
-    children: [bar_fill]
+    space_around: top 8
+    children:
+      bar_fill
 
+    <# Its space_inside makes the bar 6 points tall #>
     bar_fill:
-      width: progress()
-      height: max
-      shape: sqircle
+      size: progress(), auto
+      space_inside: 3
       color: violet
+      shape: rounded
 ```
 
-### components/input_bar.vi
+### src/components/input_bar.vi
 
 ```vi
-from theme.vi import *
-from tasks.vi import add_task
-
 <# Add what was typed, then empty the field #>
 add_from_input():
-  add_task(new_task.text_content)
+  add_task(new_task.text)
   new_task:
-    text_content: ""
+    text: ""
 
 <# A white bar with a text field and a round + button #>
 input_bar:
-  width: max
+  size: max, auto
   color: white
-  shape: sqircle
-  self_padding_top: 8
-  self_padding_bottom: 8
-  self_padding_left: 8
-  self_padding_right: 8
-  children: [new_task, add_button]
+  shape: rounded
+  space_inside: 8
+  children:
+    new_task
+    add_button
 
 new_task:
-  type: input
-  width: 84
-  placeholder: "Add a task…"
-  on_click: add_from_input()
+  input: "Add a task…"
+  size: 84, auto
+  on_submit: add_from_input()
 
 add_button:
-  width: 14
-  height: 14
+  size: 14
   shape: circle
   color: violet
-  align_children: center
-  on_click: add_from_input()
-  children: [add_icon]
+  arrange: center
+  on_tap: add_from_input()
+  children:
+    add_icon
 
   add_icon:
-    type: icon
     icon: "plus"
-    icon_size: 26
-    color: white
+    text_style: 26, white
 ```
 
-### components/task_row.vi
+### src/components/task_row.vi
 
 ```vi
-from theme.vi import *
-from tasks.vi import toggle_task, delete_task
-
-<# One white card per task. repeat_by makes one for each item in the list. #>
+<# One white card per task. repeat makes one for each task in the list. #>
 task_row(tasks):
-  task = tasks[repeat_by.index]
-  repeat_by: 1, length(tasks)
-  width: max
+  repeat: task in tasks
+  size: max, auto
   color: white
-  shape: sqircle
-  children_padding: 10
-  self_padding_top: 14
-  self_padding_bottom: 14
-  self_padding_left: 14
-  self_padding_right: 14
-  on_swipe_left: delete_task(task)
-  children: [check(task), task_text(task), delete_button(task)]
+  shape: rounded
+  space_between: 10
+  space_inside: 14
+  children:
+    check(task)
+    task_text(task)
+    delete_button(task)
+  on_swipe:
+    left: delete_task(task)
 
 check(task):
-  type: icon
-  width: 10
   icon: "check_circle" if (task.done) else "circle_outline"
-  icon_size: 26
-  color: violet if (task.done) else faint
-  on_click: toggle_task(task)
+  size: 10, auto
+  text_style: 26, violet if (task.done) else faint
+  spoken: "Mark as not done" if (task.done) else "Mark as done"
+  on_tap: toggle_task(task)
 
 task_text(task):
-  width: 74
-  text_content: task.text
-  text_font_size: 17
-  text_font: "strikethrough" if (task.done) else "normal"
-  text_color: muted if (task.done) else ink
-  on_click: toggle_task(task)
+  size: 74, auto
+  text: task.text
+  text_style: 17, "strikethrough" if (task.done) else "normal", muted if (task.done) else ink
+  on_tap: toggle_task(task)
 
 delete_button(task):
-  type: icon
-  width: 10
   icon: "close"
-  icon_size: 20
-  color: faint
-  on_click: delete_task(task)
+  size: 10, auto
+  text_style: 20, faint
+  spoken: "Delete task"
+  on_tap: delete_task(task)
 ```
 
 ---
 
 ## Example 4: Tic-tac-toe
 
-The **Tic-tac-toe** template. `game.vi` knows whose turn it is and the score; `components/board.vi` draws the 3 × 3 board with `repeat_by: 3, 3` and checks for a winner by reading the cells `cell.X0Y0` … `cell.X2Y2`.
+The **Tic-tac-toe** template. `src/game.vi` knows whose turn it is and the score; `src/components/board.vi` draws the 3 × 3 board with `repeat: 3, 3` and checks for a winner by reading the cells with `cell.at(x, y)`.
 
 ```
-main.vi
-config.vi
-game.vi
-theme.vi
-components/board.vi
-components/scoreboard.vi
+src/main.vi
+src/config.vi
+src/game.vi
+src/theme.vi
+src/components/board.vi
+src/components/scoreboard.vi
 ```
 
-### main.vi
+### src/main.vi
 
 ```vi
 <# Tic-tac-toe for two players on one phone.
@@ -596,76 +549,69 @@ components/scoreboard.vi
    theme.vi     colours
    game.vi      whose turn it is and the score
    components/  the board and the scoreboard #>
-import config.vi
-from theme.vi import *
-from game.vi import status
-from components/board.vi import board, new_game
-from components/scoreboard.vi import scoreboard
 
 main home:
   color: page
-  self_padding_top: 24
-  self_padding_left: 20
-  self_padding_right: 20
-  self_padding_bottom: 24
-  children_padding: 20
-  children: [header, scoreboard, board, status_line, new_game_button]
+  space_inside: top bottom 24, left right 20
+  space_between: 20
+  children:
+    header
+    scoreboard
+    board
+    status_line
+    new_game_button
 
   header:
-    width: max
-    children_padding: 4
-    children: [eyebrow, title]
+    size: max, auto
+    space_between: 4
+    children:
+      eyebrow
+      title
 
     eyebrow:
-      text_content: "TWO PLAYERS"
-      text_font: bold
-      text_font_size: 13
-      text_color: violet
+      text: "TWO PLAYERS"
+      text_style: 13, bold, violet
 
     title:
-      text_content: "Tic-tac-toe"
-      text_font: bold
-      text_font_size: 30
-      text_color: ink
+      text: "Tic-tac-toe"
+      text_style: 30, bold, ink
 
   status_line:
-    width: max
-    align_children: center
-    text_content: status()
-    text_font: bold
-    text_font_size: 22
-    text_color: ink
+    size: max, auto
+    text: status()
+    text_style: 22, bold, ink
+    arrange: center
 
   new_game_button:
-    type: button
-    width: max
+    button: "New game"
+    size: max, auto
     color: violet
-    text_content: "New game"
-    on_click: new_game()
+    on_tap: new_game()
 ```
 
-### config.vi
+### src/config.vi
 
 ```vi
 <# App settings: name, version, launcher icon, splash screen and screen sizes.
-   main.vi brings them in with `import config.vi`.
+   Every file in src/ can see them, so nothing needs importing.
    Before your first store build, add a store id that never changes again:
      id: com.yourname.myapp #>
 config:
-  app_name: "{{app_name}}"
+  name: "{{app_name}}"
   version: "1.0.0"
-  icon: \assets\icon.png
+  icon: @icon.png
+  text_size: follow_phone
   splash:
     color: white
-    logo: \assets\splash.png
-    duration: 1
+    logo: @splash.png
+    time: 1 second
   screens:
     mobile: 0 to 600
     tablet: 600 to 1200
     desktop: 1200 to max
 ```
 
-### game.vi
+### src/game.vi
 
 ```vi
 <# Whose turn it is, who won, and the running score. No screens here. #>
@@ -698,7 +644,7 @@ status():
   return "{winner} wins!"
 ```
 
-### theme.vi
+### src/theme.vi
 
 ```vi
 <# The app's colours, in one place. Change one here and every screen follows. #>
@@ -712,41 +658,36 @@ page = rgb(247, 246, 252)
 cell_color = rgb(242, 240, 250)
 ```
 
-### components/board.vi
+### src/components/board.vi
 
 ```vi
-from theme.vi import *
-from game.vi import *
-
-<# The 3 × 3 board. Each cell is one copy of `cell` (repeat_by: 3, 3),
-   named X0Y0 … X2Y2 by column and row. #>
+<# The 3 × 3 board. Each cell is one copy of `cell` (repeat: 3, 3);
+   board.at(x, y) finds one by column and row. #>
 board:
-  width: max
+  size: max, auto
   color: white
-  shape: sqircle
-  self_padding_top: 14
-  self_padding_bottom: 14
-  align_children: center
-  children: [cell]
+  shape: rounded
+  arrange: center
+  space_inside: top bottom 14
+  children:
+    cell
 
 cell:
-  repeat_by: 3, 3
-  children_padding: 10
-  width: 28
-  height: 28
-  shape: sqircle
+  repeat: 3, 3
+  size: 28
   color: cell_color
-  align_children: center
-  text_content: ""
-  text_font: bold
-  text_font_size: 46
-  on_click: make_move(cell)
+  shape: rounded
+  text: ""
+  text_style: 46, bold
+  arrange: center
+  space_between: 10
+  on_tap: make_move(cell)
 
 make_move(target):
-  if (not game_over and target.text_content == ""):
+  if (not game_over and target.text == ""):
     target:
-      text_content: current_player
-      text_color: violet if (current_player == "X") else coral
+      text: current_player
+      text_style: violet if (current_player == "X") else coral
     check_winner()
     if (not game_over):
       next_turn()
@@ -756,15 +697,15 @@ line(a, b, c):
   return a != "" and a == b and b == c
 
 check_winner():
-  A = cell.X0Y0.text_content
-  B = cell.X1Y0.text_content
-  C = cell.X2Y0.text_content
-  D = cell.X0Y1.text_content
-  E = cell.X1Y1.text_content
-  F = cell.X2Y1.text_content
-  G = cell.X0Y2.text_content
-  H = cell.X1Y2.text_content
-  I = cell.X2Y2.text_content
+  A = cell.at(0, 0).text
+  B = cell.at(1, 0).text
+  C = cell.at(2, 0).text
+  D = cell.at(0, 1).text
+  E = cell.at(1, 1).text
+  F = cell.at(2, 1).text
+  G = cell.at(0, 2).text
+  H = cell.at(1, 2).text
+  I = cell.at(2, 2).text
   if (line(A, B, C) or line(A, D, G) or line(A, E, I)):
     finish(A)
   else if (line(D, E, F) or line(B, E, H) or line(C, E, G)):
@@ -774,7 +715,7 @@ check_winner():
   else:
     all_filled = true
     for c in cell.children:
-      if (c.text_content == ""):
+      if (c.text == ""):
         all_filled = false
     if (all_filled):
       finish("Draw")
@@ -782,67 +723,64 @@ check_winner():
 new_game():
   for c in cell.children:
     c:
-      text_content: ""
+      text: ""
   current_player = "X"
   game_over = false
   winner = ""
 ```
 
-### components/scoreboard.vi
+### src/components/scoreboard.vi
 
 ```vi
-from theme.vi import *
-from game.vi import *
-
 <# Three small cards: X's wins, draws, O's wins.
    The card of the player whose turn it is lights up. #>
 scoreboard:
-  width: max
-  children_padding: 10
-  align_children: center
-  children: [score_card("X", x_wins, violet, violet_soft), score_card("Draws", draws, muted, white), score_card("O", o_wins, coral, coral_soft)]
+  size: max, auto
+  arrange: center
+  space_between: 10
+  children:
+    score_card("X", x_wins, violet, violet_soft)
+    score_card("Draws", draws, muted, white)
+    score_card("O", o_wins, coral, coral_soft)
 
 score_card(label, value, accent, glow):
-  width: 30
+  size: 30, auto
   color: glow if (label == current_player and not game_over) else white
-  shape: sqircle
-  self_padding_top: 12
-  self_padding_bottom: 12
-  align_children: center
-  children: [score_value(value, accent), score_label(label)]
+  shape: rounded
+  arrange: center
+  space_inside: top bottom 12
+  children:
+    score_value(value, accent)
+    score_label(label)
 
 score_value(value, accent):
-  text_content: "{value}"
-  text_font: bold
-  text_font_size: 26
-  text_color: accent
+  text: "{value}"
+  text_style: 26, bold, accent
 
 score_label(label):
-  text_content: label
-  text_font: semibold
-  text_font_size: 13
-  text_color: muted
+  text: label
+  text_style: 13, semibold, muted
 ```
 
 ---
 
 ## Example 5: Comet Glide
 
-The **Comet Glide** template: an arcade game. Tap to push the comet up, gravity pulls it down, and gates of light slide in from the right. `play.vi` runs the game loop with `every(0.03, step())` and ends it with `stop(loop)`; everything is placed with `position: [x, y]`, `on_touch` reacts the moment a finger lands, and `on_collide` notices when the comet touches a pillar. The sky is 1.6 times as tall as it is wide, which is why heights are multiplied by `TALL`.
+The **Comet Glide** template: an arcade game. Tap to push the comet up, gravity pulls it down, and gates of light slide in from the right. `src/play.vi` runs the game loop with `every(0.03, step())` and ends it with `stop(loop)`; everything is placed with `place: x, y`, `on_touch` reacts the moment a finger lands, and `on_hit` notices when the comet touches a pillar. The sky is 1.6 times as tall as it is wide, which is why heights are multiplied by `TALL`.
 
 ```
-main.vi
-config.vi
-play.vi
-theme.vi
-world.vi
-components/comet.vi
-components/gates.vi
-components/panels.vi
-components/sky.vi
+src/main.vi
+src/config.vi
+src/play.vi
+src/theme.vi
+src/world.vi
+src/components/comet.vi
+src/components/gates.vi
+src/components/panels.vi
+src/components/sky.vi
 ```
 
-### main.vi
+### src/main.vi
 
 ```vi
 <# Comet Glide: tap to keep a comet in the air and weave it through
@@ -852,69 +790,73 @@ components/sky.vi
    world.vi     what is in the game and where it is
    play.vi      the rules: tap, gravity, gates, score, crash
    components/  stars, the comet, the gates and the cards on top #>
-import config.vi
-from theme.vi import sky
-from world.vi import stars, gates
-from play.vi import tap, hit
-from components/sky.vi import star
-from components/comet.vi import comet_parts, comet_head
-from components/gates.vi import gate_top, gate_bottom
-from components/panels.vi import score_display, ready_card, over_card
 
 main home:
   color: sky
-  children: [field]
+  arrange: center
+  children:
+    field
 
-  <# The playing area: 1.6 times as tall as it is wide (TALL in world.vi).
-     Everything inside is placed with position: [x, y]. #>
+  <# The playing area: the whole screen.
+     Everything inside is placed with place: x, y. #>
+
   field:
-    width: max
-    height: 160
-    align_self: center
-    children_direction: column
-    on_touch: tap()
+    size: max, max
+    arrange: column
+    children:
+      star(stars[0])
+      star(stars[1])
+      star(stars[2])
+      star(stars[3])
+      star(stars[4])
+      star(stars[5])
+      star(stars[6])
+      star(stars[7])
+      star(stars[8])
+      star(stars[9])
+      gate_top(gates[0])
+      gate_bottom(gates[0])
+      gate_top(gates[1])
+      gate_bottom(gates[1])
+      gate_top(gates[2])
+      gate_bottom(gates[2])
+      comet_parts
+      score_display
+      ready_card
+      over_card
     <# The moment the comet's head overlaps any pillar, it crashes #>
-    on_collide: [
-      [comet_head, gate_top]: hit(),
-      [comet_head, gate_bottom]: hit()
-    ]
-    children: [
-      star(stars[0]), star(stars[1]), star(stars[2]), star(stars[3]), star(stars[4]),
-      star(stars[5]), star(stars[6]), star(stars[7]), star(stars[8]), star(stars[9]),
-      gate_top(gates[0]), gate_bottom(gates[0]),
-      gate_top(gates[1]), gate_bottom(gates[1]),
-      gate_top(gates[2]), gate_bottom(gates[2]),
-      comet_parts,
-      score_display, ready_card, over_card
-    ]
+    on_hit:
+      comet_head, gate_top: hit()
+      comet_head, gate_bottom: hit()
+    on_touch: tap()
 ```
 
-### config.vi
+### src/config.vi
 
 ```vi
 <# App settings: name, version, launcher icon, splash screen and screen sizes.
-   main.vi brings them in with `import config.vi`.
+   Every file in src/ can see them, so nothing needs importing.
    Before your first store build, add a store id that never changes again:
      id: com.yourname.myapp #>
 config:
-  app_name: "{{app_name}}"
+  name: "{{app_name}}"
   version: "1.0.0"
-  icon: \assets\icon.png
+  icon: @icon.png
+  text_size: follow_phone
   splash:
     color: rgb(14, 16, 38)
-    logo: \assets\splash.png
-    duration: 1
+    logo: @splash.png
+    time: 1 second
   screens:
     mobile: 0 to 600
     tablet: 600 to 1200
     desktop: 1200 to max
 ```
 
-### play.vi
+### src/play.vi
 
 ```vi
 <# The rules: tapping, falling, moving the gates, scoring and crashing. #>
-from world.vi import *
 
 GRAVITY = 0.16
 LIFT = -2.4
@@ -935,7 +877,7 @@ start():
   state = "playing"
   speed_y = LIFT
   <# step() runs about 33 times a second, until stop(loop) #>
-  loop = every(0.03, step())
+  loop = every(0.03 seconds, step())
 
 step():
   trail = [comet_y, trail[0], trail[1]]
@@ -972,7 +914,7 @@ drift_stars():
     if (s.x < -2):
       s.x = 102
 
-<# The comet touched a pillar (see on_collide in main.vi) #>
+<# The comet touched a pillar (see on_hit in main.vi) #>
 hit():
   if (state == "playing"):
     crash()
@@ -984,7 +926,7 @@ crash():
     best = score
 ```
 
-### theme.vi
+### src/theme.vi
 
 ```vi
 <# Night-sky colours. rgb() takes a 4th value for see-through colours (0 to 1). #>
@@ -1001,15 +943,14 @@ text_soft = rgb(255, 255, 255, 0.65)
 panel = rgb(32, 34, 70, 0.92)
 ```
 
-### world.vi
+### src/world.vi
 
 ```vi
 <# Everything in the game world, and how to set it up again.
    Across: x goes from 0 (left) to 100 (right), as a % of the sky's width.
    Down:   y goes from 0 (top) to 100 (bottom), as a % of the sky's height.
-   Sizes (width, height) are a % of the width, and the sky is 1.6 times
-   as tall as it is wide, so a height of 1.6 covers 1 step of y. #>
-TALL = 1.6
+   A size's width is a % of the sky's width and its height a % of the
+   sky's height, so a pillar's height uses the same steps as y. #>
 COMET_X = 25
 GAP = 30
 GATE_WIDTH = 16
@@ -1039,7 +980,7 @@ stars = [
 ]
 
 new_gap():
-  return random(number in range(25, 76))
+  return random(25, 76)
 
 reset_world():
   score = 0
@@ -1054,182 +995,161 @@ reset_world():
     n = n + 1
 ```
 
-### components/comet.vi
+### src/components/comet.vi
 
 ```vi
-from theme.vi import *
-from world.vi import COMET_X, comet_y, trail
-
 <# The comet: a tail of fading sparks that follows where it just was,
    a soft glow, and a bright head. #>
 <# It covers the whole sky (same size as the field), so its parts can use
    the same x and y as everything else. #>
 comet_parts:
-  width: 100
-  height: 160
-  position: [50, 50]
-  children_direction: column
-  children: [spark(trail[2], 9.5, 2.6, tail_3), spark(trail[1], 7, 3.4, tail_2), spark(trail[0], 4.5, 4.4, tail_1), comet_halo, comet_head]
+  size: 100, 100
+  arrange: column
+  place: 50, 50
+  children:
+    spark(trail[2], 9.5, 2.6, tail_3)
+    spark(trail[1], 7, 3.4, tail_2)
+    spark(trail[0], 4.5, 4.4, tail_1)
+    comet_halo
+    comet_head
 
 spark(y, behind, size, tint):
-  width: size
-  height: size
-  shape: circle
+  size: size
   color: tint
-  position: [COMET_X - behind, y]
+  shape: circle
+  place: COMET_X - behind, y
 
 comet_halo:
-  width: 12
-  height: 12
-  shape: circle
+  size: 12
   color: comet_glow
-  position: [COMET_X, comet_y]
+  shape: circle
+  place: COMET_X comet_y
 
 comet_head:
-  width: 6
-  height: 6
-  shape: circle
+  size: 6
   color: comet_core
-  position: [COMET_X, comet_y]
+  shape: circle
+  place: COMET_X comet_y
 ```
 
-### components/gates.vi
+### src/components/gates.vi
 
 ```vi
-from theme.vi import *
-from world.vi import TALL, GAP, GATE_WIDTH
-
 <# A gate is two pillars of light with an opening between them.
    The top pillar runs from above the screen (y = -40) down to the opening,
    the bottom one from the opening down below the screen (y = 140).
    A pillar's middle is halfway between its two ends. #>
 gate_top(gate):
-  width: GATE_WIDTH
-  height: (gate.gap_y - GAP / 2 + 40) * TALL
-  position: [gate.x, (gate.gap_y - GAP / 2 - 40) / 2]
-  shape: sqircle
+  size: GATE_WIDTH, gate.gap_y - GAP / 2 + 40
   color: gate_glow
-  align_children: center
-  children: [pillar_core]
+  shape: rounded
+  arrange: center
+  place: gate.x, (gate.gap_y - GAP / 2 - 40) / 2
+  children:
+    pillar_core
 
 gate_bottom(gate):
-  width: GATE_WIDTH
-  height: (140 - gate.gap_y - GAP / 2) * TALL
-  position: [gate.x, (140 + gate.gap_y + GAP / 2) / 2]
-  shape: sqircle
+  size: GATE_WIDTH, 140 - gate.gap_y - GAP / 2
   color: gate_glow
-  align_children: center
-  children: [pillar_core]
+  shape: rounded
+  arrange: center
+  place: gate.x, (140 + gate.gap_y + GAP / 2) / 2
+  children:
+    pillar_core
 
 <# The bright line in the middle of each pillar #>
 pillar_core:
-  width: 30
-  height: max
-  shape: sqircle
+  size: 30, max
   color: gate_core
+  shape: rounded
 ```
 
-### components/panels.vi
+### src/components/panels.vi
 
 ```vi
-from theme.vi import *
-from world.vi import state, score, best
-
 <# The score at the top while you play #>
 score_display:
-  width: 40
-  position: [50, 9]
-  align_children: center
-  visibility: state == "playing"
-  text_content: "{score}"
-  text_font: bold
-  text_font_size: 48
-  text_color: white
+  visible: state == "playing"
+  size: 40, auto
+  text: "{score}"
+  text_style: 48, bold, white
+  arrange: center
+  place: 50, 9
 
 <# Before the first tap #>
 ready_card:
-  width: 80
-  position: [50, 25]
+  size: 80, auto
+  place: 50, 25
   color: panel
-  shape: sqircle
-  self_padding_top: 28
-  self_padding_bottom: 28
-  children_padding: 8
-  align_children: center
-  visibility: state == "ready"
-  children: [game_title, game_tagline, tap_hint, best_line]
+  shape: rounded
+  space_inside: top bottom 28
+  space_between: 8
+  arrange: center
+  visible: state == "ready"
+  children:
+    game_title
+    game_tagline
+    tap_hint
+    best_line
 
   game_title:
-    text_content: "Comet Glide"
-    text_font: bold
-    text_font_size: 34
-    text_color: white
+    text: "Comet Glide"
+    text_style: 34, bold, white
 
   game_tagline:
-    text_content: "Weave through the gates of light"
-    text_font_size: 15
-    text_color: text_soft
+    text: "Weave through the gates of light"
+    text_style: 15, text_soft
 
   tap_hint:
-    margin: [16, 0, 0, 0]
-    text_content: "Tap to fly"
-    text_font: bold
-    text_font_size: 18
-    text_color: comet_core
+    text: "Tap to fly"
+    text_style: 18, bold, comet_core
+    space_around: top 16
 
   best_line:
-    text_content: "Best: {best}"
-    text_font_size: 14
-    text_color: text_soft
+    text: "Best: {best}"
+    text_style: 14, text_soft
 
 <# After a crash #>
 over_card:
-  width: 80
-  position: [50, 25]
+  size: 80, auto
+  place: 50, 25
   color: panel
-  shape: sqircle
-  self_padding_top: 28
-  self_padding_bottom: 28
-  children_padding: 6
-  align_children: center
-  visibility: state == "over"
-  children: [over_title, over_score, over_best, over_hint]
+  shape: rounded
+  space_inside: top bottom 28
+  space_between: 6
+  arrange: center
+  visible: state == "over"
+  children:
+    over_title
+    over_score
+    over_best
+    over_hint
 
   over_title:
-    text_content: "Comet down!"
-    text_font: bold
-    text_font_size: 28
-    text_color: white
+    text: "Comet down!"
+    text_style: 28, bold, white
 
   over_score:
-    text_content: "{score}"
-    text_font: bold
-    text_font_size: 64
-    text_color: comet_core
+    text: "{score}"
+    text_style: 64, bold, comet_core
 
   over_best:
-    text_content: "New best!" if (score == best and score > 0) else "Best: {best}"
-    text_font: semibold
-    text_font_size: 16
-    text_color: text_soft
+    text: "New best!" if (score == best and score > 0) else "Best: {best}"
+    text_style: 16, semibold, text_soft
 
   over_hint:
-    margin: [14, 0, 0, 0]
-    text_content: "Tap to try again"
-    text_font_size: 15
-    text_color: text_soft
+    text: "Tap to try again"
+    text_style: 15, text_soft
+    space_around: top 14
 ```
 
-### components/sky.vi
+### src/components/sky.vi
 
 ```vi
-from theme.vi import *
-
 <# A tiny star. Stars drift slowly left, behind everything else. #>
 star(s):
-  width: s.size
-  height: s.size
-  shape: circle
+  size: s.size
   color: star_light
-  position: [s.x, s.y]
+  shape: circle
+  place: s.x, s.y
 ```

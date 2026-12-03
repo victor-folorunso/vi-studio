@@ -18,11 +18,31 @@ vi lang 2027/
     src/               copied verbatim into every generated Expo project as ./vi/runtime/
   preview-template/  A pinned Expo app. Studio copies it per Vi project to <project>/.vi/expo/
   studio/            Vi Studio desktop IDE: Tauri 2 + SvelteKit + Monaco (design from wibro)
-  docs/language/     Vi language reference (wiki.md, attributes.md, examples.md)
+  docs/language/     Vi docs: tour.md, guide.md, cheatsheet.md, examples.md, studio.md, reference.md (generated)
+  docs/learn/        Studio's Learn lessons, built from docs/language by docs/tools/build-learn.mjs
 ```
 
 Old code (the Python `ViLang/`, Dart `vi_ide/`, `vi_bridge/`) lives outside this folder and
 is **read-only reference**. Never edit it.
+
+---
+
+## 0. The 2026 redesign: written names vs internal keys
+
+The language people write was redesigned in 2026 (decisions in `docs/REDESIGN.md`). On 3 Dec 2026 every
+old name and old form was removed: there are no aliases, no rename warnings and no project converter.
+Only the new language compiles. Inside, the runtime still keeps some **original internal keys**:
+
+- The parser and `codegen/desugar.ts` turn some written forms into internal attributes (`on_hit:` →
+  `on_collide`, the `on_swipe:` block → `on_swipe_left` etc., `repeat:` → `repeat_by`, the `children:`
+  block → the children list). They set `Attribute.written` to the name the user wrote, so diagnostics
+  and the formatter speak the written name. Internal names typed by hand are unknown attributes.
+- `App.tsx` carries the written names (`text`, `on_tap`, `size`, `arrange`…). The runtime's `normalize()`
+  maps them one way to the internal keys its layout code reads (`text_content`, `on_click`, `width`…).
+  The internal keys are never accepted from Vi code.
+- Projects keep their files in `src/` (`src/main.vi`, `src/config.vi`); in project mode (`listFiles`) every
+  file sees every top-level name. An import of a project file is an error (`link/local-import`).
+  Asset paths are written `@name`. `!` is an error that says to write `not`.
 
 ---
 
@@ -33,19 +53,19 @@ is **read-only reference**. Never edit it.
 1. **Lexer** (`tokenize`): source → `Token[]`. Python-style INDENT/DEDENT/NEWLINE.
    Comments `<# … #>` (single or multi-line) are removed while keeping line numbers
    correct. Every token gets `line/col/endLine/endCol` (1-based, end exclusive).
-   New since the Dart version: the `path` token for unquoted asset paths starting with a backslash
-   (`\\assets\\logo.png` → value `assets/logo.png`).
+   The `path` token is an asset path written `@name` (`@logo.png` → value `logo.png`, found in `assets/`).
 2. **Parser** (`parse`): tokens → `Program` (see `ast.ts`). Must accept everything the Dart
    parser accepts, plus:
    - `name: value` on one line inside a function body → `AttributeStmt` (parameterised container).
      `name:` + newline + indented block inside a function → `ModifyContainerStmt`
-     (the target may also be a member path: `screen.children.X1Y1:`).
+     (the target may also be a member path: `parent.child:`; for one copy of a repeated container,
+     assign it first: `cell = board.at(1, 1)` then `cell:`).
    - String literals containing `{…}` → `TemplateExpr` with the expressions parsed (and their
      locs mapped back into the source). `{{` / `}}` are literal braces.
    - Duplicate attribute in one container → keep the last one (codegen warns).
    - Errors throw `ViError` with the tightest `Loc` possible and a `code` like `parse/expected-colon`.
 3. **Codegen** (`generate`): `Program` → `App.tsx` text + diagnostics (warnings for unknown
-   attributes, unresolved names, unsupported features like `on_collide`, URL imports).
+   attributes, unresolved names, unsupported features), after the linker has merged the project's files.
 
 ---
 
@@ -72,16 +92,16 @@ function increment() {
   S.count = S.count + 1;
 }
 
-async function show_message() {            // async because it calls wait_sec
-  vi.modify('message', { visibility: true });
+async function show_message() {            // async because it calls wait
+  vi.modify('message', { visible: true });
   await vi.wait(3);
-  vi.modify('message', { visibility: false });
+  vi.modify('message', { visible: false });
 }
 
 // ── Containers ─────────────────────────
 function Main_app() {
   return (
-    <Box name="main_app" attrs={() => ({ width: 'max', height: 'max' })}>
+    <Box name="main_app" attrs={() => ({ size: ['max', 'max'] })}>
       <Display />
       <Btn />
     </Box>
@@ -89,21 +109,21 @@ function Main_app() {
 }
 
 function Display() {
-  return <Box name="display" attrs={() => ({ text_content: `Count: ${vi.str(S.count)}`, text_font_size: 32, align_self: 'center' })} />;
+  return <Box name="display" attrs={() => ({ text: `Count: ${vi.str(S.count)}`, text_style: 32, align: 'center' })} />;
 }
 
 function Btn() {
-  return <Box name="btn" attrs={() => ({ type: 'button', text_content: '+', color: 'blue', shape: 'sqircle', on_click: () => increment() })} />;
+  return <Box name="btn" attrs={() => ({ type: 'button', text: '+', color: 'blue', shape: 'sqircle', on_tap: () => increment() })} />;
 }
 
 // Parameterised container: user_card(user) → component with props
 function User_card({ user }: { user: any }) {
-  return <Box name="user_card" attrs={() => ({ color: 'white', text_content: vi.get(user, 'name'), height: 50 })} />;
+  return <Box name="user_card" attrs={() => ({ color: 'white', text: vi.get(user, 'name'), size: ['auto', 50] })} />;
 }
 
-// Repeated container: ctx.self is THIS instance (grid.X1Y2), ctx.index etc.
+// Repeated container (repeat: 3, 3): ctx.self is THIS copy (grid.at(1, 2)), ctx.index etc.
 function Grid() {
-  return <Box name="grid" attrs={(ctx: Ctx) => ({ repeat_by: [3, 3], width: 18, height: 18, on_click: () => make_move(ctx.self) })} />;
+  return <Box name="grid" attrs={(ctx: Ctx) => ({ repeat_by: [3, 3], size: 18, on_tap: () => make_move(ctx.self) })} />;
 }
 
 export default function App() {
@@ -123,25 +143,26 @@ export default function App() {
 | `rgb(r, g, b)` | `vi.rgb(r, g, b)` |
 | `"Count: {count}"` | `` `Count: ${vi.str(S.count)}` `` |
 | `a to b`, `a, b, c`, `[a, b]` | JS array |
-| `[font: bold, size: 16]` (kvpairs) | object `{ font: 'bold', size: 16 }` |
 | `{ name: "x" }` | object |
-| `==`, `!=`, `and`, `or`, `not`/`!` | `===`, `!==`, `&&`, `\|\|`, `!` |
+| `==`, `!=`, `and`, `or`, `not` | `===`, `!==`, `&&`, `\|\|`, `!` |
 | `a if (c) else b` | `(c ? a : b)` |
 | `x.field` when x is a container/Ref/param of unknown type | `vi.get(x, 'field')` |
 | `x.field` when x is a known data variable | `S.x.field` |
-| `container.X1Y0` / `container.children` / `parent.child` | `vi.ref('container').child('X1Y0')`, `.children`, `vi.ref('parent').child('child')` |
-| `t.id(abc)` | `vi.byId('abc')` |
+| `grid.at(1, 0)` / `container.children` / `parent.child` | `vi.ref('grid').at(1, 0)`, `.children`, `vi.ref('parent').child('child')` |
+| `repeat: task in tasks` | `repeat_by: tasks.count`, and `let task = S.tasks[ctx.index]` in the attrs function |
+| `index`, `x`, `y` in a repeated container | `ctx.index`, `ctx.x`, `ctx.y` |
 | container name used as a value (`make_move(grid)` inside grid) | `ctx.self` inside that container's own attrs, else `vi.ref('name')` |
 | `name:` + block in a function (modify) | `vi.modify(target, { … })`, where target is a Ref or container name string |
 | `items.add(x)` / `.remove(x)` / `.index(x)` | `vi.add(arr, x)` / `vi.remove(arr, x)` / `vi.indexOf(arr, x)` |
-| `length(a)` `range(a,b)` `random(number in range(a,b))` | `vi.length(a)` `vi.range(a,b)` `vi.random(a,b)` |
-| `visit(url)` `wait_sec(n)` `go_to(s)` `go_back()` | `vi.visit(url)` `await vi.wait(n)` `vi.goTo('s')` `vi.goBack()` |
+| `a.count` `range(a,b)` `random(a,b)` | `vi.get(a, 'count')` `vi.range(a,b)` `vi.random(a,b)` |
+| `visit(url)` `wait(n)` `go_to(s)` `go_back()` | `vi.visit(url)` `await vi.wait(n)` `vi.goTo('s')` `vi.goBack()` |
 | `mobile` / `tablet` / … (names from config.screens) | `vi.screen('mobile')` |
 | `config.app_name` | `CONFIG.app_name` |
-| asset path `\\assets\\x.png` | `require('./assets/x.png')` |
-| `on_click: f()` | `on_click: () => f()`; a list `[f(), g()]` → `() => { f(); g(); }` |
-| `event_listeners: [on_click: f(), …]` | flattened to individual `on_*` attrs |
-| function that calls `wait_sec` (directly or through another function) | `async function`, and calls to it are `await`ed inside other async functions |
+| asset path `@x.png` | `require('./assets/x.png')` |
+| `on_tap: f()` | `on_tap: () => f()`; a list `f(), g()` → `() => { f(); g(); }` |
+| `on_swipe:` block (`left: f()`) | `on_swipe_left: () => f()` |
+| `on_hit:` block (`ball, wall: f()`) | `on_collide: [{ a: 'ball', b: 'wall', run: () => f() }]` |
+| function that calls `wait` (directly or through another function) | `async function`, and calls to it are `await`ed inside other async functions |
 
 Container rules:
 - Each container (top-level or nested) becomes one component `Pascal_case_name`
@@ -154,12 +175,7 @@ Container rules:
 - `attrs` is always a function `(ctx) => ({…})`, evaluated by the runtime on each render, so
   state reads stay live and repeated instances get their own `ctx`.
 - Unknown container in `children` → error diagnostic on that element.
-- Automatic rows: consecutive children whose `width:` is a numeric literal (top-level, nested,
-  inline or a parameterised container's attribute line) are wrapped in `<Row>…</Row>` while their
-  widths add up to 100 or less. A group needs 2+ children; a child with no width, `width: max`, a
-  computed width or `repeat_by` stays on its own line. Skipped when the parent has a literal
-  `children_direction: row | column`. Also applies inside `{(ctx: Ctx) => …}` children. `Row` is
-  added to the import line only when used.
+- Children stack in a column unless the parent says `arrange: row` (there are no automatic rows).
 
 ---
 
@@ -170,12 +186,13 @@ type Attrs = Record<string, unknown>;          // Vi attribute names, unchanged
 interface Ctx {
   self: Ref;           // this container instance
   parent: Ref | null;
-  index: number;       // repeat_by.index (0-based, row-major), 0 when not repeated
+  index: number;       // `index` in Vi (0-based, row-major), 0 when not repeated
   x: number; y: number; z: number;
 }
 interface Ref {        // a handle to a container instance (or a group of repeated instances)
-  path: string;        // 'grid', 'grid/X1Y0', 'parent.child'
-  child(name: string): Ref;      // 'X1Y0' for a repeat instance, or a nested container name
+  path: string;        // 'grid', 'grid/X1Y0' (one copy, internal), 'parent.child'
+  child(name: string): Ref;      // a nested container name
+  at(x: number, y?: number): Ref; // one copy of a repeated container (`grid.at(1, 0)` in Vi)
   readonly children: Ref[];      // repeat instances, or rendered child containers
   get(attr: string): unknown;    // live value: override ?? last rendered value
   set(attrs: Attrs): void;       // same as vi.modify(this, attrs)
@@ -186,7 +203,6 @@ export const vi: {
   commit(): void;                           // ask for a re-render (batched to the next frame)
   config<T extends object>(c: T): T;
   ref(path: string): Ref;
-  byId(id: string | number): Ref;
   modify(target: Ref | string, attrs: Attrs): void;   // overrides; calls commit()
   get(obj: unknown, field: string): any;              // Ref → attribute; object → property
   str(v: unknown): string;                            // display formatting for interpolation
@@ -195,22 +211,18 @@ export const vi: {
   add<T>(arr: T[], item: T): void;
   remove<T>(arr: T[], item: T): void;
   indexOf<T>(arr: T[], item: T): number;
-  length(v: unknown): number;
   range(a: number, b: number): number[];
   random(min: number, max: number): number;           // integer in [min, max)
   wait(seconds: number): Promise<void>;               // commits before and after
   visit(url: string): void;
-  play(url: string): void;                            // media: not supported yet, warns once
+  play(url: unknown, loop?: unknown): void;           // media: not supported in the preview, warns once
   goTo(screen: string): void;
   goBack(): void;
   screen(name: string): boolean;                      // config.screens breakpoint check
 };
 
 export function Box(props: { name: string; attrs: (ctx: Ctx) => Attrs; children?: React.ReactNode | ((ctx: Ctx) => React.ReactNode) }): JSX.Element | null;
-// children as a function: called per instance (repeat_by), so per-instance data (e.g. `item`) reaches child components.
-export function Row(props: { children?: React.ReactNode }): JSX.Element;
-// Row: children side by side (emitted by codegen for "automatic rows"). Sizes stay relative to the
-// enclosing container; aligned by its align_children (left default, center, right), centred vertically.
+// children as a function: called per copy (repeat:), so per-copy data (e.g. `task`) reaches child components.
 export function ViApp(props: { main: React.ComponentType; screens: Record<string, React.ComponentType>; config?: object }): JSX.Element;
 ```
 
@@ -220,7 +232,7 @@ Runtime behaviour:
   `commit()`; if it returns a Promise, commit again when it settles.
 - **Instances:** each rendered Box registers its instance path (from React context: parent path
   + name, repeat instances `name/X{x}Y{y}` with X = column, Y = row, 0-based) and its last
-  computed attrs, so `Ref.get()` works for reading values like `grid.X0Y0.text_content`.
+  computed attrs, so `Ref.get()` works for reading values like `grid.at(0, 0).text`.
   Overrides from `vi.modify` are stored per path. A group override (on `grid`) applies to every
   instance, and an instance override wins over it; a later group modify clears the same attributes
   from the instance overrides, so the newest change wins.
@@ -228,28 +240,25 @@ Runtime behaviour:
   `board.grid`): it matches every registered path that equals it or ends with `.` + it. `modify` stores
   the override under each matching full path; if nothing is rendered yet, under the short path itself,
   applied by the same suffix match once a matching container renders.
-- **Inputs:** `type: input` / `search_bar` keep their typed text as the instance's `text_content`
+- **Inputs:** `type: input` / `search_bar` keep their typed text as the instance's `text`
   override, so other code can read it.
-- **Attribute semantics:** follow `docs/language/attributes.md`. Where the doc is vague, match what
-  the legacy Flutter generator did (`legacy vi_ide/codegen_widgets.dart`, `codegen_helpers.dart`).
-  Decisions so far:
-  - `width` and `height` numbers are both % of the parent's **width** (so equal numbers make a square,
-    as in the legacy generator, which used the screen width).
-  - Missing width: a container that holds other containers (or scrolls, or is an input) fills the
-    parent's width like a block; a leaf (text, icon) fits its content. Missing height = fit to content
-    (a scrollable container with no height fills the remaining space).
+- **Attribute semantics:** follow `docs/language/reference.md` (generated from `compiler/src/vocab.ts`).
+  The notes below use the written names. Decisions so far:
+  - Both `size` numbers are % of the parent's **width** (so `size: 20` makes a square).
+  - No size: a container that holds other containers (or scrolls, or is an input) fills the
+    parent's width like a block; a leaf (text, icon) fits its content. No height = fit to content
+    (a scrolling container with no height fills the remaining space).
   - `max`: on the stacking axis it shares the remaining space with other `max` siblings (flex 1);
     across it, it fills the parent.
-  - Children stack vertically, except consecutive children that the compiler groups into `<Row>`
-    ("Automatic rows" in attributes.md). `children_direction: row | column` forces one direction.
-    `repeat_by: cols, rows` lays out a grid, centred unless `align_self` says otherwise; the repeated
-    container's `children_padding` is the gap between cells.
-  - `align_self`: one keyword stays in flow (`center` centres both ways when the parent has a set height);
-    two keywords (`bottom, right`) pin the container to that corner as an overlay (legacy Stack).
+  - Children stack vertically; `arrange: row` puts them side by side, plus a spot (`center`…) and a
+    spread (`spread`, `even`, `scroll`). `repeat: cols, rows` lays out a grid, centred unless `align`
+    says otherwise; the repeated container's `space_between` is the gap between cells.
+  - `align`: one word stays in flow (`center` centres both ways when the parent has a set height);
+    two words (`bottom, right`) pin the container to that corner as an overlay.
   - Buttons and inputs treat a numeric height as a minimum, so their text is never cut off.
-  - Spacing values (margin, paddings, children_padding) are in dp.
+  - Spacing values (`space_inside`, `space_between`, `space_around`) are in dp.
   - `shape`: square = 0 radius, circle = fully round, sqircle = rounded (about 22% of the shorter side).
-  - Unsupported (warn once in the console): `cube`, 3D positions, `on_collide`.
+  - Unsupported (warn once in the console): `shape: cube`.
 
 ---
 
@@ -277,21 +286,22 @@ that is broken mid-edit: re-lex the current line and use the last good parse plu
 when the full parse fails.
 
 Completion rules (context decides what's offered and how it's ranked):
-- **Inside a container body, at the start of a line** → attribute names from `attributes.md`,
+- **Inside a container body, at the start of a line** → attribute names from `vocab.ts`,
   with type detail and docs, inserted as `name: ` and then completion opens again for the value.
   Attributes already set in this container are ranked lower. Type-specific ones are ranked up
   (`placeholder` when `type: input`, `icon` when `type: icon`).
-- **After `attr: `** → values valid for that attribute: `type:` → button/link/input/icon/search_bar/scroller;
-  `shape:` → square/circle/sqircle; `align_*:` → center/left/right/top/bottom; `width/height:` → max/auto
-  + number hint; colours (with swatches) and `rgb(${1:r}, ${2:g}, ${3:b})`; `icon:` → the supported
-  icon list; `on_*:` → functions in the file (as calls); `children:` → containers in scope;
-  `text_font:` → bold/italic/…; booleans → true/false.
+- **After `attr: `** → values valid for that attribute: `type:` → button/link/input/icon/search_bar;
+  `shape:` → square/circle/sqircle; `align:` → center/left/right/top/bottom; `arrange:` → row/column,
+  spots and spread/even/scroll; `size:` → max/auto + number hint; colours (with swatches) and
+  `rgb(${1:r}, ${2:g}, ${3:b})`; `icon:` → the supported icon list; `on_*:` → functions in the
+  project (as calls); `text_style:` → bold/italic/…; booleans → true/false.
+- **On a line of a `children:` block** → containers in scope not already listed there.
 - **In a function body** → locals, params, state variables, functions, containers, built-ins
   (with snippets and signatures), keywords (`if`, `for … in`, `while`, `return`), and statement
   snippets ("modify container" → `${1:container}:\n  ${2:attr}: $0`).
-- **After `x.`** → for a container: its attributes, `children`, `id(…)`, its local child containers,
-  and for a `repeat_by` container `X0Y0`-style instance names; for an array: `add`, `remove`,
-  `index`; for an object variable: its known keys; for `config.`: config keys.
+- **After `x.`** → for a container: its attributes, `children`, its local child containers, and
+  `at(…)` for a repeated one; for a list: `add`, `remove`, `index`, `count`…; for an object variable:
+  its known keys; for `config.`: config keys.
 - **Inside `"{…}"`** in a string → expressions in scope.
 - **Top level** → snippets: new container, `main` container, function, variable, config block.
 Hover: markdown with the kind, signature/value, the attribute's documentation, and for containers

@@ -73,22 +73,29 @@ export function templateText(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 }
 
-/** Event attributes (from the shared vocabulary). */
-export const EVENTS: ReadonlySet<string> = new Set(EVENT_NAMES);
+/**
+ * Attributes only the compiler writes: the parser and desugar turn `repeat:`, `on_swipe:` and `on_hit:`
+ * into these (marking them with `written`). Written by hand they are unknown attributes.
+ */
+export const INTERNAL_EVENTS: ReadonlySet<string> = new Set(['on_swipe_left', 'on_swipe_right', 'on_swipe_up', 'on_swipe_down', 'on_collide']);
+export const INTERNAL_ATTRS: ReadonlySet<string> = new Set(['repeat_by', ...INTERNAL_EVENTS]);
 
-/** Every container attribute (from the shared vocabulary). */
-export const KNOWN_ATTRS = ATTRIBUTE_NAMES;
+/** Event attributes (from the shared vocabulary), plus the internal ones. */
+export const EVENTS: ReadonlySet<string> = new Set([...EVENT_NAMES, ...INTERNAL_EVENTS]);
 
-/** Attributes the React Native runtime does not support yet (audio_content, on_collide, …). */
+/** Every container attribute (from the shared vocabulary), plus the internal ones. */
+export const KNOWN_ATTRS: ReadonlySet<string> = new Set([...ATTRIBUTE_NAMES, ...INTERNAL_ATTRS]);
+
+/** Attributes the React Native runtime does not support yet. */
 export const UNSUPPORTED_ATTRS: ReadonlySet<string> = new Set(ATTRIBUTES.filter((a) => a.unsupported).map((a) => a.name));
 
 /**
  * Attributes whose bare-word values are keywords: they never resolve to a container,
- * function or screen name (`type: button` stays 'button' even if a container `button` exists).
+ * function or screen name (`icon: heart` stays 'heart' even if a container `heart` exists).
  */
 export const KEYWORD_ATTRS = new Set([
-  'type', 'shape', 'align_self', 'align_children', 'position', 'text_font', 'icon',
-  'text_content_font', 'scrollable', 'visibility',
+  'shape', 'icon', 'visible', 'arrange', 'place', 'text_style', 'image',
+  'camera', 'move', 'speed', 'gravity', 'stay_inside', 'starts_at', 'layer', 'appear', 'expects', 'zoom', 'ad',
 ]);
 
 /** Container attributes whose value is an asset path. */
@@ -99,6 +106,3 @@ export const BUILTIN_NAMES: ReadonlySet<string> = new Set(BUILTINS.map((b) => b.
 
 /** Colour words (`blue[600]` → vi.shade). */
 export const COLORS: ReadonlySet<string> = new Set(COLOR_NAMES);
-
-/** Repeat-instance names: X1Y0, X0Y2Z1. */
-export const INSTANCE_RE = /^X\d+Y\d+(Z\d+)?$/;

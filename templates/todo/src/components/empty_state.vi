@@ -1,0 +1,30 @@
+<# Shown when the list is empty #>
+empty_state:
+  size: max, auto
+  space_inside: top 48
+  space_between: 10
+  arrange: center
+  children:
+    empty_badge
+    empty_title
+    empty_text
+
+  empty_badge:
+    size: 20
+    shape: circle
+    color: violet_soft
+    arrange: center
+    children:
+      empty_icon
+
+    empty_icon:
+      icon: "check"
+      text_style: 34, violet
+
+  empty_title:
+    text: "You're all clear"
+    text_style: 20, bold, ink
+
+  empty_text:
+    text: "Add a task above to get started."
+    text_style: 15, muted

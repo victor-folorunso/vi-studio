@@ -1,110 +1,111 @@
-<# 
+<#
   Vi Example App: Simple To-Do
-  Demonstrates containers, data, events, and repeat_by 
+  Demonstrates containers, data, events and repeat
 #>
 
-<# Data #>
+# Data
 items = [
   { id: 1, text: "Buy groceries", done: false },
   { id: 2, text: "Finish ViLang docs", done: true },
   { id: 3, text: "Water the plants", done: false }
 ]
 
-<# Functions #>
+# Functions
 add_task(text_input):
-  items.add({ 
-    id: random(number in range(0, 1000)), 
-    text: text_input, 
-    done: false 
+  items.add({
+    id: random(0, 1000),
+    text: text_input,
+    done: false
   })
 
 toggle_task(task):
-  task.done = !task.done
+  task.done = not task.done
 
 delete_task(task):
   items.remove(task)
 
 get_color(task):
   if (task.done):
-    return green[600] 
+    return green[600]
   else:
     return gray
 
-<# Main App #>
+# Main App
 main main_screen:
   color: white
-  height: max
-  width: max
-  children: [header, task_list, input_bar]
+  size: max
+  children:
+    header
+    task_list
+    input_bar
 
 header:
-  height: 12
+  size: max, 8
   color: blue
-  align_children: center
-  children: [title_container]
+  arrange: center
+  children:
+    title_container
 
 title_container:
-  text_content: "To-Do App"
-  text_font: bold
-  text_font_size: 16
+  text: "To-Do App"
+  text_style: 16, bold
 
-<# Task List #>
+# Task List
 task_list:
-  scrollable: true
-  children: [task_items(items)]
+  arrange: scroll
+  size: max
+  children:
+    task_items
 
-task_items(items):
-  i = repeat_by.index
-  task = items[i]
-  height: 8
-  width: 95
-  repeat_by: 1, length(items)
-  margin: [2, 2]
+task_items:
+  repeat: task in items
+  arrange: row
+  size: 95, 5
+  space_around: 2
   color: get_color(task)
-  children: [checkbox(task), task_text(task), delete_icon(task)]
-  event_listeners: [
-    on_swipe_left: delete_task(task)
-  ]
+  children:
+    checkbox(task)
+    task_text(task)
+    delete_icon(task)
+  on_swipe:
+    left: delete_task(task)
 
-<# Task Components #>
+# Task Components
 checkbox(task):
-  type: icon
-  width: 10
+  size: 10, auto
   icon: "check_circle" if (task.done) else "circle_outline"
-  on_click: toggle_task(task)
+  spoken: "Mark as not done" if (task.done) else "Mark as done"
+  on_tap: toggle_task(task)
 
 task_text(task):
-  width: 75
-  text_content: task.text
-  text_font_size: 16
-  align_children: left
+  size: 75, auto
+  text: task.text
+  text_style: 16
+  arrange: left
 
 delete_icon(task):
-  type: icon
-  width: 10
+  size: 10, auto
   icon: "trash"
-  color: red
-  on_click: delete_task(task)
+  text_style: red
+  spoken: "Delete task"
+  on_tap: delete_task(task)
 
-<# Input Bar #>
+# Input Bar
 input_bar:
-  height: 10
-  width: max
+  arrange: row
+  size: max, 7
   color: gray[100]
-  shape: sqircle
-  children: [task_input, add_button]
+  shape: rounded
+  children:
+    task_input
+    add_button
 
 task_input:
-  type: input
-  placeholder: "Add new task..."
-  width: 70
-  height: 8
-  id: new_task_input
+  input: "Add new task..."
+  size: 70, max
 
 add_button:
-  type: button
-  width: 25
-  height: 8
+  button: "Add"
+  size: 25, max
   color: blue
-  text_content: "Add"
-  on_click: add_task(task_input.id(new_task_input).text_content)
+  on_tap: add_task(input_bar.task_input.text)

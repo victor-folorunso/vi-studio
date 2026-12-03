@@ -41,12 +41,11 @@ function occToken(o: Occ): SemanticToken | null {
       break;
     }
     case 'attribute':
-      type = o.name.startsWith('on_') || o.name === 'event_listeners' ? 'event' : 'attribute';
+      type = o.name.startsWith('on_') ? 'event' : 'attribute';
       if (!ATTRIBUTE_NAMES.has(o.name) && !o.name.startsWith('on_')) mods.push('unknown');
       break;
     case 'configKey':
     case 'splashKey':
-    case 'styleKey':
     case 'children':
       type = 'attribute';
       break;
@@ -57,9 +56,6 @@ function occToken(o: Occ): SemanticToken | null {
     case 'method':
     case 'repeat':
       type = 'builtin';
-      break;
-    case 'instance':
-      type = 'container';
       break;
     case 'unknown':
       type = o.call ? 'function' : 'variable';

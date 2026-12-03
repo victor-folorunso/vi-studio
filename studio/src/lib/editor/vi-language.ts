@@ -234,8 +234,8 @@ export function registerVi() {
   L.register({ id: VI, extensions: ['.vi'], aliases: ['Vi', 'vi'] });
 
   // The extension's language-configuration.json (strings → RegExp where Monaco needs them).
-  const cfg = langConfigJson as {
-    comments: { blockComment: [string, string] };
+  const cfg = langConfigJson as unknown as {
+    comments: { lineComment?: string; blockComment: [string, string] };
     brackets: Array<[string, string]>;
     autoClosingPairs: Array<{ open: string; close: string; notIn?: string[] }>;
     surroundingPairs: Array<[string, string]>;
@@ -243,7 +243,7 @@ export function registerVi() {
     indentationRules?: { increaseIndentPattern: string; decreaseIndentPattern: string };
   };
   L.setLanguageConfiguration(VI, {
-    comments: { blockComment: cfg.comments.blockComment },
+    comments: { lineComment: '#', blockComment: cfg.comments.blockComment },
     brackets: cfg.brackets,
     autoClosingPairs: cfg.autoClosingPairs,
     surroundingPairs: cfg.surroundingPairs.map(([open, close]) => ({ open, close })),
@@ -257,7 +257,7 @@ export function registerVi() {
           decreaseIndentPattern: new RegExp(cfg.indentationRules.decreaseIndentPattern),
         }
       : undefined,
-    onEnterRules: [{ beforeText: /:\s*(<#.*#>\s*)?$/, action: { indentAction: L.IndentAction.Indent } }],
+    onEnterRules: [{ beforeText: /:\s*(<#.*#>\s*|#(?!>).*)?$/, action: { indentAction: L.IndentAction.Indent } }],
     wordPattern: /-?\d*\.\d\w*|[A-Za-z_]\w*/,
   });
 
@@ -266,15 +266,15 @@ export function registerVi() {
 }
 
 function monarch(): monaco.languages.IMonarchLanguage {
-  const kw = names(vocab.KEYWORDS).filter((k) => !['true', 'false', 'from', 'import'].includes(k));
+  const kw = names(vocab.KEYWORDS).filter((k) => !['true', 'false', 'empty', 'from', 'import'].includes(k));
   return {
     defaultToken: '',
     keywords: kw,
     imports: ['from', 'import'],
-    booleans: ['true', 'false', 'null'],
+    booleans: ['true', 'false', 'empty'],
     colors: vocab.COLOR_NAMES,
     specials: names(vocab.SPECIAL_VALUES),
-    values: [...names(vocab.SHAPES), ...names(vocab.TYPES), ...names(vocab.FONTS)],
+    values: [...names(vocab.SHAPES), ...names(vocab.FONTS)],
     builtins: names(vocab.BUILTINS),
     attributes: names(vocab.ATTRIBUTES),
     events: vocab.EVENT_NAMES,
@@ -283,7 +283,7 @@ function monarch(): monaco.languages.IMonarchLanguage {
         [/<#/, 'comment', '@comment'],
         [/^(\s*)(main)(\s+)([A-Za-z_]\w*)/, ['white', 'keyword', 'white', 'entity.type.container']],
         // container / attribute block header: `name:` (or `a, b:`) at the end of a line
-        [/^(\s*)([A-Za-z_]\w*)(?=\s*(?:,\s*[A-Za-z_]\w*\s*)*:\s*(?:<#.*)?$)/, ['white', { cases: { '@attributes': 'variable.property', '@default': 'entity.type.container' } }]],
+        [/^(\s*)([A-Za-z_]\w*)(?=\s*(?:,\s*[A-Za-z_]\w*\s*)*:\s*(?:<#.*|#.*)?$)/, ['white', { cases: { '@attributes': 'variable.property', '@default': 'entity.type.container' } }]],
         { include: '@expr' },
       ],
       expr: [
@@ -304,12 +304,13 @@ function monarch(): monaco.languages.IMonarchLanguage {
             },
           },
         ],
-        [/\\[\\\w.\-/]+/, 'string.path'],
+        [/#.*$/, 'comment'],
+        [/@[\w.\-/]+/, 'string.path'],
         [/\d+\.\d+/, 'number.float'],
         [/\d+/, 'number'],
         [/"/, 'string', '@dstring'],
         [/'/, 'string', '@sstring'],
-        [/[=><!]=|[-+*/<>=!]/, 'operator'],
+        [/[=><!]=|[-+*/<>=]/, 'operator'],
         [/[{}()[\]]/, '@brackets'],
         [/[,:.]/, 'delimiter'],
         [/\s+/, 'white'],
@@ -509,6 +510,7 @@ function adaptCompletion(c: SvcCompletion, defaultRange: monaco.IRange): monaco.
     kind: KIND[c.kind] ?? L.CompletionItemKind.Text,
     insertText: c.insertText,
     insertTextRules: c.isSnippet ? L.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+    filterText: c.filterText,
     detail: c.detail,
     documentation: md(c.documentation),
     sortText: c.sortText,
@@ -526,8 +528,6 @@ function valueWordsFor(kind: string): Array<[string, string, SymbolKind]> {
       return [['true', '', 'value'], ['false', '', 'value']];
     case 'shape':
       return v(vocab.SHAPES);
-    case 'type':
-      return v(vocab.TYPES);
     case 'font':
       return v(vocab.FONTS);
     case 'align':
@@ -618,7 +618,7 @@ function fallbackCompletions(model: monaco.editor.ITextModel, p: monaco.Position
   addNames('3');
   addBuiltins();
   for (const [label, doc] of valueWordsFor('align')) add(label, 'value', label, undefined, doc, false, false, '7');
-  ['true', 'false', 'and', 'or', 'not', 'to', 'in'].forEach((k) => add(k, 'keyword', k, undefined, undefined, false, false, '8'));
+  ['true', 'false', 'empty', 'and', 'or', 'not', 'to', 'in'].forEach((k) => add(k, 'keyword', k, undefined, undefined, false, false, '8'));
   return out;
 }
 
@@ -638,7 +638,7 @@ function fallbackHover(model: monaco.editor.ITextModel, p: monaco.Position): mon
   if (b) return md(`**${b.signature}** *(built-in)*\n\n${b.doc}`);
   const k = vocab.KEYWORDS.find((x) => x.name === n);
   if (k) return md(`**${n}** *(keyword)*\n\n${k.doc}`);
-  const v = [...vocab.SPECIAL_VALUES, ...vocab.SHAPES, ...vocab.TYPES, ...vocab.FONTS].find((x) => x.name === n);
+  const v = [...vocab.SPECIAL_VALUES, ...vocab.SHAPES, ...vocab.FONTS].find((x) => x.name === n);
   if (v) return md(`**${n}** *(value)*\n\n${v.doc}`);
   const hex = vocab.colorHex(n);
   if (hex) return md(`**${n}** *(colour)* \`${hex}\``);
@@ -729,7 +729,7 @@ function fallbackFormat(model: monaco.editor.ITextModel, tabSize: number): monac
 function registerProviders() {
   registerLearnLinks();
   L.registerCompletionItemProvider(VI, {
-    triggerCharacters: ['.', ':', ' ', '{', '(', ','],
+    triggerCharacters: ['.', ':', ' ', '{', '(', ',', '\\', '@'],
     async provideCompletionItems(model, p, ctx, token) {
       const before = model.getLineContent(p.lineNumber).slice(0, p.column - 1);
       // A space only triggers after `attr:`; avoid popping up on every space.

@@ -7,6 +7,7 @@
   import { settings } from '$lib/stores/settings.svelte';
   import { preview } from '$lib/stores/preview.svelte';
   import { containerAt, headerLine } from '$lib/editor/containers';
+  import { acceptOnEnter, applyTabRule, askAcceptKeyOnce } from '$lib/editor/accept-keys';
 
   let { groupId, path }: { groupId: number; path: string } = $props();
   let host: HTMLDivElement;
@@ -28,9 +29,9 @@
       bracketPairColorization: { enabled: settings.get<boolean>('editor.bracketPairColorization') },
       lineNumbers: settings.get<'on' | 'off' | 'relative'>('editor.lineNumbers'),
       columnSelection: !!settings.get<boolean>('editor.columnSelection'),
-      // Suggestions: Tab accepts; Enter always starts a new line (unless the setting says otherwise).
-      acceptSuggestionOnEnter: settings.get<'on' | 'off' | 'smart'>('editor.acceptSuggestionOnEnter') ?? 'off',
-      suggest: { showStatusBar: true, preview: false, selectionMode: 'always' }, // the top item is always highlighted, so Tab always has something to accept
+      // Suggestions: Enter, Tab or both accept (setting editor.acceptSuggestion; Tab is a keybinding rule).
+      acceptSuggestionOnEnter: acceptOnEnter(),
+      suggest: { showStatusBar: true, preview: false, selectionMode: 'always' }, // the top item is always highlighted, so the key always has something to accept
       theme: settings.theme === 'light' ? 'vi-light' : 'vi-dark',
     };
   }
@@ -111,11 +112,20 @@
       const pos = ed!.getPosition();
       preview.highlight = m && pos && m.getLanguageId() === 'vi' ? containerAt(m, pos.lineNumber, pos.column) : null;
     });
+    // The first suggestion list ever shown asks which key should accept suggestions.
+    let dSuggest: monaco.IDisposable | undefined;
+    try {
+      const ctrl = ed.getContribution('editor.contrib.suggestController') as unknown as { widget?: { value?: { onDidShow?: (f: () => void) => monaco.IDisposable } } } | null;
+      dSuggest = ctrl?.widget?.value?.onDidShow?.(() => askAcceptKeyOnce());
+    } catch {
+      /* the suggest widget's events are internal; without them Studio just doesn't ask */
+    }
     const d2 = ed.onDidFocusEditorText(() => (editor.activeGroup = groupId));
     const d3 = ed.onDidBlurEditorText(() => {
       if (settings.get('files.autoSave') === 'onFocusChange' && current && current !== PLAYGROUND && editor.dirty[current]) editor.save(current);
     });
     return () => {
+      dSuggest?.dispose();
       dHover.dispose();
       dLeave.dispose();
       d1.dispose();
@@ -147,6 +157,7 @@
     const o = options();
     if (!ed) return;
     ed.updateOptions(o);
+    applyTabRule();
     monaco.editor.setTheme(o.theme!);
     editor.applyEditorSettings();
   });

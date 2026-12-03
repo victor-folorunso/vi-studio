@@ -1,0 +1,68 @@
+<# The rules: tapping, falling, moving the gates, scoring and crashing. #>
+
+GRAVITY = 0.16
+LIFT = -2.4
+loop = 0
+
+<# One tap anywhere on the sky #>
+tap():
+  if (state == "ready"):
+    start()
+  else if (state == "playing"):
+    speed_y = LIFT
+  else:
+    state = "ready"
+    reset_world()
+
+start():
+  reset_world()
+  state = "playing"
+  speed_y = LIFT
+  <# step() runs about 33 times a second, until stop(loop) #>
+  loop = every(0.03 seconds, step())
+
+step():
+  trail = [comet_y, trail[0], trail[1]]
+  speed_y = speed_y + GRAVITY
+  if (speed_y > 3):
+    speed_y = 3
+  comet_y = comet_y + speed_y
+  if (comet_y < 2):
+    comet_y = 2
+    speed_y = 0
+  move_gates()
+  drift_stars()
+  if (comet_y > 98):
+    crash()
+
+<# The gates speed up a little with every point #>
+gate_speed():
+  return 0.85 + score * 0.02 if (score < 25) else 1.35
+
+move_gates():
+  for gate in gates:
+    gate.x = gate.x - gate_speed()
+    if (not gate.passed and gate.x + GATE_WIDTH / 2 < COMET_X):
+      gate.passed = true
+      score = score + 1
+    if (gate.x < -10):
+      gate.x = gate.x + 180
+      gate.gap_y = new_gap()
+      gate.passed = false
+
+drift_stars():
+  for s in stars:
+    s.x = s.x - 0.08
+    if (s.x < -2):
+      s.x = 102
+
+<# The comet touched a pillar (see on_hit in main.vi) #>
+hit():
+  if (state == "playing"):
+    crash()
+
+crash():
+  stop(loop)
+  state = "over"
+  if (score > best):
+    best = score

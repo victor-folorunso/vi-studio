@@ -202,6 +202,11 @@ class ViServiceClient {
     this.#worker?.postMessage({ type: 'files', files, replace });
   }
 
+  /** The files in the project's assets folder, for completing asset paths. */
+  setAssets(assets: string[]) {
+    this.#worker?.postMessage({ type: 'assets', assets });
+  }
+
   close(uri: string) {
     this.#sent.delete(uri);
     this.#worker?.postMessage({ type: 'close', uri });

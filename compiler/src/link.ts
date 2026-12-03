@@ -1,143 +1,97 @@
 /**
- * Multi-file projects: follow `import` lines and merge the imported files into one Program.
+ * Multi-file projects: merge the project's files into one Program.
  *
- *   from lib\helpers.vi import *        everything in lib/helpers.vi
- *   from widgets.vi import card, badge  named items (each must exist there)
- *   import theme.vi                     everything in theme.vi
- *
- * Paths are relative to the project root; `\` and `/` both work and `.vi` may be left out.
- * An imported file brings all of its definitions (named items may use helpers next to them).
- * Its own imports are followed too; cycles and repeats are fine. Its `main` container or
- * function is just an ordinary definition: only the file being compiled picks the entry.
+ * Every name is visible in every file of the project: pass the list of project files (`all`) and
+ * they are all merged, no import lines needed. A name may be defined in only one file. Without a
+ * list, the file is compiled on its own. Import lines are only for code from the internet
+ * (`from "https://…" import a`), which is not supported yet.
  * Every location from another file carries `file`, so diagnostics point at the right file.
  */
-import type { ContainerDef, ImportDef, Loc, Program } from './ast';
-import { ViError, type Diagnostic } from './diagnostics';
+import type { ContainerDef, JsExport, Loc, Program } from './ast';
+import type { Diagnostic } from './diagnostics';
 import { tokenize } from './lexer';
 import { parse } from './parser';
 
-/** Project files by path relative to the project root ('lib/helpers.vi'), or a reader. */
+/** Project files by path relative to the project root ('src/helpers.vi'), or a reader. */
 export type ProjectFiles = Record<string, string> | ((path: string) => string | null | undefined);
 
 export interface LinkResult {
   program: Program;
   diagnostics: Diagnostic[];
-  /** Imported files that were found and merged (project-relative). */
+  /** Other files that were merged (project-relative). */
   files: string[];
-  /**
-   * Names merged in from other files that this file did not import (helpers next to a named
-   * import). Codegen still needs them; editor features hide them and using one is an error.
-   */
-  hidden: Set<string>;
   /** Top-level name → the file that defines it (this file's own names map to it too). */
   owners: Map<string, string>;
+  /** The project's .js / .ts / .tsx files (path → text), copied into the preview next to App.tsx. */
+  js: Record<string, string>;
 }
 
-/** Names a statement list binds locally (parameters, loop variables, assignments). */
-function localNames(program: Program): Set<string> {
-  const out = new Set<string>();
-  const walk = (node: unknown): void => {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) return node.forEach(walk);
-    const o = node as Record<string, unknown>;
-    if (o.kind === 'for' && typeof o.varName === 'string') out.add(o.varName);
-    if (o.kind === 'assign' && (o.target as { kind?: string; name?: string })?.kind === 'var') out.add((o.target as { name: string }).name);
-    if (Array.isArray(o.params) && o.params.every((p) => typeof p === 'string')) for (const p of o.params as string[]) out.add(p);
-    for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v);
+/** A .vi file that belongs to the project (not the playground, not inside .vi/, node_modules…). */
+export function isProjectViFile(path: string): boolean {
+  const p = norm(path).toLowerCase();
+  if (!p.endsWith('.vi')) return false;
+  if (p === 'playground.vi') return false;
+  return !p.split('/').some((seg) => seg === '.vi' || seg === 'node_modules' || seg === '.git' || seg === '.expo');
+}
+
+/** A JavaScript / TypeScript file of the project (src/**), which joins it like a .vi file (piece 32). */
+export function isProjectJsFile(path: string): boolean {
+  const p = norm(path).toLowerCase();
+  if (!/\.(js|jsx|ts|tsx)$/.test(p) || p.endsWith('.d.ts')) return false;
+  const segs = p.split('/');
+  if (segs[0] !== 'src') return false;
+  return !segs.some((seg) => seg === '.vi' || seg === 'node_modules' || seg === '.git' || seg === '.expo');
+}
+
+/**
+ * The exports of a .js / .ts / .tsx file, read from its text (no JavaScript is run):
+ * `export function f`, `export async function f`, `export const f = (…) =>`, `export class C`,
+ * `export { a, b as c }`. A function that returns JSX (in a .jsx / .tsx file) is a component; its
+ * props are the names in `({ data, title })`.
+ */
+export function scanJsExports(source: string, file: string): JsExport[] {
+  const out: JsExport[] = [];
+  const jsx = /\.(jsx|tsx)$/i.test(file);
+  const lineOf = (i: number) => source.slice(0, i).split('\n').length;
+  const at = (i: number, name: string): Loc => {
+    const line = lineOf(i);
+    const col = i - source.lastIndexOf('\n', i - 1);
+    return { line, col, endLine: line, endCol: col + name.length, file };
   };
-  walk(program.functions);
-  walk(program.containers);
-  return out;
-}
-
-/** Every bare-name use in a program: `name` → locations. */
-function nameUses(program: Program): Map<string, Loc[]> {
-  const out = new Map<string, Loc[]>();
-  const seen = new Set<object>();
-  const walk = (node: unknown): void => {
-    if (!node || typeof node !== 'object' || seen.has(node)) return;
-    seen.add(node);
-    if (Array.isArray(node)) return node.forEach(walk);
-    const o = node as Record<string, unknown>;
-    if (o.kind === 'var' && typeof o.name === 'string' && o.loc) {
-      const list = out.get(o.name) ?? [];
-      list.push(o.loc as Loc);
-      out.set(o.name, list);
+  // the text of one export, up to the next top-level export
+  const bodyFrom = (i: number) => {
+    const next = source.indexOf('\nexport ', i + 1);
+    return source.slice(i, next < 0 ? undefined : next);
+  };
+  const propsOf = (params: string): string[] => {
+    const m = /^\s*\{([^}]*)\}/.exec(params);
+    if (!m) return [];
+    return m[1]!.split(',').map((x) => x.split(/[:=]/)[0]!.trim().replace(/^\.\.\./, '')).filter((x) => /^[A-Za-z_$][\w$]*$/.test(x));
+  };
+  const add = (name: string, i: number, kind: JsExport['kind'], isAsync: boolean, params = '') => {
+    if (out.some((x) => x.name === name)) return;
+    const body = bodyFrom(i);
+    const component = kind === 'function' && jsx && /(return\s*\(?\s*<|=>\s*\(?\s*<)[A-Za-z>]/.test(body);
+    out.push({ name, file, kind: component ? 'component' : kind, async: isAsync && !component, props: component ? propsOf(params) : [], loc: at(i, name) });
+  };
+  let m: RegExpExecArray | null;
+  const fnRe = /^export\s+(default\s+)?(async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)/gm;
+  while ((m = fnRe.exec(source))) if (!m[1]) add(m[3]!, m.index, 'function', !!m[2], m[4]);
+  const constRe = /^export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(async\s+)?(\(([^)]*)\)\s*(?::[^=]+)?=>|[A-Za-z_$][\w$]*\s*=>|function\b)?/gm;
+  while ((m = constRe.exec(source))) add(m[1]!, m.index, m[3] ? 'function' : 'value', !!m[2], m[4] ?? '');
+  const classRe = /^export\s+class\s+([A-Za-z_$][\w$]*)/gm;
+  while ((m = classRe.exec(source))) add(m[1]!, m.index, jsx ? 'component' : 'value', false);
+  const listRe = /^export\s*\{([^}]*)\}/gm;
+  while ((m = listRe.exec(source))) {
+    for (const part of m[1]!.split(',')) {
+      const name = part.split(/\s+as\s+/).pop()!.trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(name) && name !== 'default') add(name, m.index, 'function', false);
     }
-    for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v);
-  };
-  walk(program.variables);
-  walk(program.functions);
-  walk(program.containers);
-  walk(program.config);
+  }
   return out;
 }
 
 export const isUrlImport = (source: string): boolean => /^["']?https?:\/\//i.test(source);
-
-/** `\\lib\\x.vi`, `lib/x`, `"lib/x.vi"` → `lib/x.vi`. Null for URL imports. */
-export function normalizeImportPath(source: string): string | null {
-  let p = source.trim().replace(/^["']|["']$/g, '');
-  if (isUrlImport(p)) return null;
-  p = p.replace(/\\+/g, '/').replace(/\/+/g, '/').replace(/^\.?\//, '').replace(/^\/+/, '');
-  const parts: string[] = [];
-  for (const seg of p.split('/')) {
-    if (seg === '' || seg === '.') continue;
-    if (seg === '..') parts.pop();
-    else parts.push(seg);
-  }
-  p = parts.join('/');
-  if (!p) return null;
-  if (!/\.vi$/i.test(p)) p += '.vi';
-  return p;
-}
-
-/** Project-relative paths of the files a parsed program imports (URL imports left out). */
-export function importPaths(program: Program): string[] {
-  const out: string[] = [];
-  for (const imp of program.imports) {
-    const p = normalizeImportPath(imp.source);
-    if (p && !out.includes(p)) out.push(p);
-  }
-  return out;
-}
-
-/**
- * Import paths found in source text without a full parse (a broken file still lists them).
- * Used by hosts to load the files a compile needs.
- */
-export function scanImports(source: string): string[] {
-  const out: string[] = [];
-  const re = /^(?:from[ \t]+(.+?)[ \t]+import\b.*|import[ \t]+(.+?))[ \t]*(?:<#.*)?$/gm;
-  for (let m = re.exec(source); m; m = re.exec(source)) {
-    const p = normalizeImportPath((m[1] ?? m[2] ?? '').trim());
-    if (p && !out.includes(p)) out.push(p);
-  }
-  return out;
-}
-
-/**
- * Files moved or were renamed: point import lines at the new paths. `moves` maps old → new
- * project-relative paths ('lib/a.vi' → 'ui/a.vi'). Each line keeps its own style (`\` or `/`,
- * with or without `.vi`, quoted or not). Returns null when nothing changed.
- */
-export function rewriteImports(source: string, moves: Map<string, string>): string | null {
-  const lower = new Map([...moves].map(([a, b]) => [a.toLowerCase(), b]));
-  let changed = false;
-  const out = source.replace(/^([ \t]*(?:from|import)[ \t]+)(\S+)(?=[ \t]|\r?$)/gm, (whole, head: string, raw: string) => {
-    if (/^import$/i.test(raw)) return whole;
-    const p = normalizeImportPath(raw);
-    const to = p ? lower.get(p.toLowerCase()) : undefined;
-    if (!to) return whole;
-    const q = /^["']/.test(raw) ? raw[0] : '';
-    const bare = raw.replace(/^["']|["']$/g, '');
-    let next = /\.vi$/i.test(bare) ? to : to.replace(/\.vi$/i, '');
-    if (bare.includes('\\') && !bare.includes('/')) next = next.replace(/\//g, '\\');
-    changed = true;
-    return head + q + next + q;
-  });
-  return changed ? out : null;
-}
 
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/^\.?\//, '');
 
@@ -167,6 +121,28 @@ export function stampFile(node: unknown, file: string, seen = new Set<object>())
   for (const v of Object.values(o)) if (v && typeof v === 'object') stampFile(v, file, seen);
 }
 
+/**
+ * Parsed other files, by path, reused while their text is unchanged (every keystroke compiles
+ * the whole project). The programs are never changed after they are stamped.
+ */
+const parseCache = new Map<string, { source: string; program: Program | null }>();
+const MAX_CACHED = 400;
+
+function parseCached(path: string, source: string): Program | null {
+  const hit = parseCache.get(path);
+  if (hit && hit.source === source) return hit.program;
+  let program: Program | null = null;
+  try {
+    program = parse(tokenize(source));
+    stampFile(program, path);
+  } catch {
+    program = null;
+  }
+  if (parseCache.size >= MAX_CACHED) parseCache.delete(parseCache.keys().next().value!);
+  parseCache.set(path, { source, program });
+  return program;
+}
+
 function diag(severity: 'error' | 'warning', code: string, message: string, loc: Loc, file: string): Diagnostic {
   return { message, severity, line: loc.line, col: loc.col, endLine: loc.endLine, endCol: loc.endCol, file: loc.file ?? file, code };
 }
@@ -181,10 +157,10 @@ function definedNames(p: Program): Map<string, Loc> {
 }
 
 /**
- * One `config:` from every file that has one. Usually the app's settings live in config.vi and
- * main.vi imports it. Imported configs fill in what the file being compiled leaves out; its own
- * values win (with a warning on each key set in both places). Two imported files with a config
- * is a mistake: warned, and the first one imported wins where they disagree.
+ * One `config:` from every file that has one. Usually the app's settings live in src/config.vi.
+ * Other files' configs fill in what the file being compiled leaves out; its own values win (with a
+ * warning on each key set in both places). Two other files with a config is a mistake: warned,
+ * and the first one wins where they disagree.
  */
 function mergeConfig(own: ContainerDef | null, imported: Array<{ path: string; cfg: ContainerDef }>, entry: string, diagnostics: Diagnostic[]): ContainerDef | null {
   if (imported.length === 0) return own;
@@ -219,124 +195,68 @@ function mergeConfig(own: ContainerDef | null, imported: Array<{ path: string; c
 }
 
 /**
- * Merge the files `program` imports (transitively). `fileName` is the program's own path
+ * Merge the project's other files (`all`) into `program`. `fileName` is the program's own path
  * relative to the project root. Never throws: problems become diagnostics.
  */
-export function link(program: Program, fileName: string, files: ProjectFiles): LinkResult {
+export function link(program: Program, fileName: string, files: ProjectFiles, all?: string[]): LinkResult {
   const read = reader(files);
   const entry = norm(fileName);
   const diagnostics: Diagnostic[] = [];
   const loaded = new Map<string, Program>(); // path → parsed, in load order
-  const failed = new Set<string>();
   const owner = new Map<string, string>(); // top-level name → file that defines it
   for (const n of definedNames(program).keys()) owner.set(n, entry);
 
-  const visit = (from: Program, fromFile: string) => {
-    for (const imp of from.imports) {
-      if (isUrlImport(imp.source)) {
-        diagnostics.push(diag('warning', 'link/url-import', 'URL imports are not supported yet', imp.loc, fromFile));
-        continue;
-      }
-      const path = normalizeImportPath(imp.source);
-      if (!path) {
-        diagnostics.push(diag('error', 'link/bad-import', `'${imp.source}' is not a file path`, imp.loc, fromFile));
-        continue;
-      }
-      if (path.toLowerCase() === entry.toLowerCase()) {
-        // A file importing itself is a mistake; another file importing this one back is a
-        // harmless cycle (this file's names are already here).
-        if (fromFile === entry) diagnostics.push(diag('warning', 'link/self-import', 'This file imports itself; that import is ignored', imp.loc, fromFile));
-        continue;
-      }
-      let target = loaded.get(path);
-      if (!target && !failed.has(path)) {
-        const source = read(path);
-        if (source === null) {
-          failed.add(path);
-          diagnostics.push(diag('error', 'link/missing-file', `Cannot find '${path}' in the project (paths start at the project folder)`, imp.loc, fromFile));
-          continue;
-        }
-        try {
-          target = parse(tokenize(source));
-        } catch (e) {
-          failed.add(path);
-          if (e instanceof ViError) diagnostics.push(e.toDiagnostic(path));
-          diagnostics.push(diag('error', 'link/broken-import', `'${path}' has errors, so it could not be imported`, imp.loc, fromFile));
-          continue;
-        }
-        stampFile(target, path);
-        loaded.set(path, target);
-        checkClashes(target, path, imp, fromFile);
-        visit(target, path);
-      }
-      if (target) checkItems(target, path, imp, fromFile);
+  for (const imp of program.imports) {
+    if (isUrlImport(imp.source)) {
+      diagnostics.push(diag('warning', 'link/url-import', 'Code from the internet is not supported yet', imp.loc, entry));
+    } else {
+      diagnostics.push(diag('error', 'link/local-import',
+        'Your own files need no import: every file of the project sees every name. Remove this line.', imp.loc, entry));
     }
-  };
+  }
 
-  const checkClashes = (p: Program, path: string, imp: ImportDef, fromFile: string) => {
-    for (const [name] of definedNames(p)) {
+  // Every other .vi file of the project is part of the program.
+  const paths = [...new Set((all ?? []).map(norm))].filter((p) => isProjectViFile(p) && p.toLowerCase() !== entry.toLowerCase()).sort();
+  for (const path of paths) {
+    const source = read(path);
+    if (source === null) continue;
+    // A broken file reports its own errors when it is open; here its names are just missing.
+    const target = parseCached(path, source);
+    if (!target) continue;
+    loaded.set(path, target);
+    for (const [name, at] of definedNames(target)) {
       const other = owner.get(name);
       if (other && other !== path) {
-        diagnostics.push(diag('error', 'link/duplicate-name',
-          `'${name}' is defined in both ${other} and ${path}; rename one of them`, imp.loc, fromFile));
+        diagnostics.push(diag('error', 'link/duplicate-name', `'${name}' is also defined in ${other}; rename one of them`, at, path));
+        if (other === entry) {
+          const mine = definedNames(program).get(name);
+          if (mine) diagnostics.push(diag('error', 'link/duplicate-name', `'${name}' is also defined in ${path}; rename one of them`, mine, entry));
+        }
       } else owner.set(name, path);
     }
-  };
+    // Only the entry file picks what runs: another file's `main` is an ordinary definition.
+  }
 
-  const checkItems = (p: Program, path: string, imp: ImportDef, fromFile: string) => {
-    if (!imp.items) return;
-    const names = definedNames(p);
-    for (const item of imp.items) {
-      if (names.has(item) || owner.get(item)) {
-        if (!names.has(item) && owner.get(item) !== path) {
-          // defined somewhere else in the project, not in this file
-          diagnostics.push(diag('error', 'link/missing-item', `'${item}' is not defined in ${path} (it is in ${owner.get(item)})`, imp.loc, fromFile));
+  // The project's .js / .ts / .tsx files: their exports are seen everywhere, like Vi names.
+  const js: JsExport[] = [];
+  const jsFiles: Record<string, string> = {};
+  const jsPaths = [...new Set((all ?? []).map(norm))].filter(isProjectJsFile).sort();
+  for (const path of jsPaths) {
+    const source = read(path);
+    if (source === null) continue;
+    jsFiles[path] = source;
+    for (const x of scanJsExports(source, path)) {
+      const other = owner.get(x.name);
+      if (other && other !== path) {
+        diagnostics.push(diag('error', 'link/duplicate-name', `'${x.name}' is also defined in ${other}; rename one of them`, x.loc, path));
+        if (other === entry) {
+          const mine = definedNames(program).get(x.name);
+          if (mine) diagnostics.push(diag('error', 'link/duplicate-name', `'${x.name}' is also defined in ${path}; rename one of them`, mine, entry));
         }
         continue;
       }
-      diagnostics.push(diag('error', 'link/missing-item', `'${item}' is not defined in ${path}`, imp.loc, fromFile));
-    }
-  };
-
-  visit(program, entry);
-
-  // ── What this file can see: its own names, plus what its imports name (or everything for *). ──
-  const visibleCache = new Map<string, Set<string>>();
-  const visibleOf = (path: string, stack: Set<string>): Set<string> => {
-    const hit = visibleCache.get(path);
-    if (hit) return hit;
-    const p = loaded.get(path);
-    const out = new Set<string>(p ? definedNames(p).keys() : []);
-    if (p && !stack.has(path)) {
-      stack.add(path);
-      for (const imp of p.imports) {
-        const sub = normalizeImportPath(imp.source);
-        if (!sub || !loaded.has(sub)) continue;
-        for (const n of imp.items ?? visibleOf(sub, stack)) out.add(n);
-      }
-      stack.delete(path);
-    }
-    visibleCache.set(path, out);
-    return out;
-  };
-  const visible = new Set<string>(definedNames(program).keys());
-  for (const imp of program.imports) {
-    const path = normalizeImportPath(imp.source);
-    if (!path || !loaded.has(path)) continue;
-    for (const n of imp.items ?? visibleOf(path, new Set([entry]))) visible.add(n);
-  }
-  const hidden = new Set<string>();
-  for (const [name] of owner) if (!visible.has(name)) hidden.add(name);
-  if (hidden.size) {
-    const locals = localNames(program);
-    for (const [name, locs] of nameUses(program)) {
-      if (!hidden.has(name) || locals.has(name)) continue;
-      const from = owner.get(name)!;
-      for (const l of locs) {
-        if (l.file) continue; // only this file's own code
-        diagnostics.push(diag('error', 'link/not-imported',
-          `'${name}' is in ${from} but this file does not import it (add it: from ${from} import ${name})`, l, entry));
-      }
+      owner.set(x.name, path);
+      js.push(x);
     }
   }
 
@@ -352,6 +272,8 @@ export function link(program: Program, fileName: string, files: ProjectFiles): L
   };
   const configs = [...loaded].filter(([, p]) => p.config).map(([path, p]) => ({ path, cfg: p.config! }));
   merged.config = mergeConfig(program.config, configs, entry, diagnostics);
+  merged.themes = program.themes ?? parts.find((p) => p.themes)?.themes ?? null;
+  merged.js = js;
   // A name defined twice inside the merge would break codegen: keep the first one.
   if (diagnostics.some((d) => d.code === 'link/duplicate-name')) {
     const keep = <T extends { name: string }>(xs: T[]) => {
@@ -362,5 +284,5 @@ export function link(program: Program, fileName: string, files: ProjectFiles): L
     merged.functions = keep(merged.functions);
     merged.containers = keep(merged.containers);
   }
-  return { program: merged, diagnostics, files: [...loaded.keys()], hidden, owners: owner };
+  return { program: merged, diagnostics, files: [...loaded.keys()], owners: owner, js: jsFiles };
 }

@@ -1,15 +1,14 @@
 /**
  * Vi lexer: source text → Token[].
  *
- * Port of legacy vi_ide/lexer.dart (itself a port of the Python lexer), done
- * as a single linear pass over the source instead of strip-comments-then-split:
+ * A single linear pass over the source:
  *  - Python-style layout: INDENT / DEDENT / NEWLINE. Blank and comment-only
  *    lines produce nothing.
  *  - Inside ( ) [ ] { } no layout tokens are produced (like Python's implicit
  *    line joining), so lists, objects and calls may span lines freely.
- *  - `<# … #>` comments (single or multi-line) are skipped; line/col stay exact.
+ *  - `<# … #>` comments (single or multi-line) and `# …` line comments are skipped; line/col stay exact.
+ *  - `@cat.png` → a `path` token with value 'assets/cat.png'.
  *  - Every token has 1-based line/col and an exclusive end.
- *  - `\\assets\\icon.png` → a `path` token with value 'assets/icon.png'.
  *  - Strings may span lines when the continuation lines are indented further
  *    than the line the string starts on. Their raw text is kept in `Token.raw`
  *    for the parser's `{expr}` handling.
@@ -36,7 +35,6 @@ const SINGLE: Record<string, TokenType> = {
   '-': 'minus',
   '*': 'multiply',
   '/': 'divide',
-  '!': 'not',
   '>': 'gt',
   '<': 'lt',
   ':': 'colon',
@@ -68,8 +66,8 @@ const VALUE_END: ReadonlySet<TokenType> = new Set<TokenType>([
 const isDigit = (c: number): boolean => c >= 48 && c <= 57;
 const isIdentStart = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95;
 const isIdentPart = (c: number): boolean => isIdentStart(c) || isDigit(c);
-// letters, digits, _ - . / and backslash
-const isPathChar = (c: number): boolean => isIdentPart(c) || c === 45 || c === 46 || c === 47 || c === 92;
+// letters, digits, _ - . /
+const isPathChar = (c: number): boolean => isIdentPart(c) || c === 45 || c === 46 || c === 47;
 
 class Lexer {
   private pos = 0;
@@ -108,6 +106,14 @@ class Lexer {
       }
       if (c === 60 && src.charCodeAt(this.pos + 1) === 35) {
         this.comment();
+        continue;
+      }
+      if (c === 35) {
+        // `# note` runs to the end of the line
+        while (this.pos < n && src.charCodeAt(this.pos) !== 10) {
+          this.pos++;
+          this.col++;
+        }
         continue;
       }
       if (!this.fragment && this.brackets.length === 0 && !this.lineHasTokens) this.indentation();
@@ -207,7 +213,7 @@ class Lexer {
     if (isDigit(c) || (c === 45 && isDigit(next) && !this.prevIsValue())) return this.number();
     if (c === 34 || c === 39) return this.string(c);
     if (isIdentStart(c)) return this.identifier();
-    if (c === 92) return this.path();
+    if (c === 64) return this.asset();
 
     const { line, col } = this;
     const two = src.substr(this.pos, 2);
@@ -221,6 +227,9 @@ class Lexer {
 
     const ch = src[this.pos];
     const single = SINGLE[ch];
+    if (ch === '!') {
+      throw new ViError("Write 'not' instead of '!', e.g. not done", { line, col, endLine: line, endCol: col + 1 }, 'lex/unexpected-char');
+    }
     if (!single) {
       throw new ViError(`Unexpected character '${ch}'.`, { line, col, endLine: line, endCol: col + 1 }, 'lex/unexpected-char');
     }
@@ -248,7 +257,7 @@ class Lexer {
   private prevIsValue(): boolean {
     const t = this.tokens[this.tokens.length - 1];
     if (!t) return false;
-    return VALUE_END.has(t.type) || (t.type === 'keyword' && (t.value === 'true' || t.value === 'false'));
+    return VALUE_END.has(t.type) || (t.type === 'keyword' && (t.value === 'true' || t.value === 'false' || t.value === 'empty'));
   }
 
   private number(): void {
@@ -280,27 +289,20 @@ class Lexer {
     this.push(VI_KEYWORDS.has(word) ? 'keyword' : 'identifier', word, line, col, line, this.col);
   }
 
-  private path(): void {
+  /** `@cat.png`, `@sounds/jump.mp3` → a path token 'assets/…'. */
+  private asset(): void {
     const src = this.src;
-    const start = this.pos;
     const { line, col } = this;
-    let i = this.pos;
+    let i = this.pos + 1;
     while (i < src.length && isPathChar(src.charCodeAt(i))) i++;
-    const text = src.slice(start, i);
-    this.col += i - start;
+    const text = src.slice(this.pos + 1, i);
+    this.col += i - this.pos;
     this.pos = i;
-    const value = text
-      .split(/[\\/]+/)
-      .filter((s) => s.length > 0)
-      .join('/');
-    if (!value) {
-      throw new ViError(
-        "Expected a path after '\\', like \\\\assets\\\\icon.png",
-        { line, col, endLine: line, endCol: this.col },
-        'lex/bad-path',
-      );
+    const rest = text.split(/[\\/]+/).filter((s) => s.length > 0).join('/');
+    if (!rest) {
+      throw new ViError("Expected a file name after '@', like @logo.png", { line, col, endLine: line, endCol: this.col }, 'lex/bad-path');
     }
-    this.push('path', value, line, col, line, this.col);
+    this.push('path', rest.startsWith('assets/') ? rest : 'assets/' + rest, line, col, line, this.col);
   }
 
   private string(quote: number): void {

@@ -2,13 +2,18 @@
  * The app's store identity, read from the `config:` block, for Android / iOS builds.
  *
  *   config:
- *     app_name: "Shop"
+ *     name: "Shop"
  *     id: com.acme.shop        optional; made from the name when missing
  *     version: "1.2.0"         optional; 1.0.0 when missing
- *     icon: \assets\icon.png
+ *     icon: @icon.png
  *     splash:
  *       color: white
- *       logo: \assets\splash.png
+ *       logo: @splash.png
+ *
+ *     link: "myshop"           optional; links like myshop://… open the app (piece 26)
+ *     link: "myshop", "myshop.com"   and website links (https://myshop.com/…) open it too
+ *     ads: "ca-app-pub-…~…"    optional; the AdMob app id (piece 28), or ads: android: "…", ios: "…"
+ *     maps_key: "…"            optional; Google Maps on Android (piece 27)
  *
  * Build numbers are never written by hand: EAS counts them up on every store build.
  */
@@ -28,6 +33,14 @@ export interface AppManifest {
   slug: string;
   icon: string | null;
   splash: { color: string; image: string | null } | null;
+  /** `link:` → the app's own link scheme (myshop://). */
+  scheme: string | null;
+  /** `link: "myshop", "myshop.com"` → the website whose links open the app. */
+  website: string | null;
+  /** `ads:` → the AdMob app ids. */
+  ads: { android: string; ios: string } | null;
+  /** `maps_key:` → the Google Maps key for Android. */
+  mapsKey: string | null;
   /** Problems the user must fix before a store build. */
   problems: string[];
 }
@@ -78,22 +91,22 @@ export const ID_RE = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
 const VERSION_RE = /^\d+(\.\d+){0,2}$/;
 
 /**
- * Read the manifest. `fallbackName` (the project folder) is used when there is no app_name;
+ * Read the manifest. `fallbackName` (the project folder) is used when there is no `name:`;
  * `publisher` (e.g. the Expo account) makes up the id `com.<publisher>.<app>` when `id:` is missing.
- * Pass the project's `files` when the config lives in an imported file (config.vi): imported
- * configs are merged in, the entry file's own values win.
+ * Pass the project's `files` (and `listFiles`) when the config lives in another file (src/config.vi):
+ * other files' configs are merged in, the entry file's own values win.
  */
-export function appManifest(source: string, fallbackName: string, publisher?: string, files?: ProjectFiles, fileName = 'main.vi'): AppManifest {
+export function appManifest(source: string, fallbackName: string, publisher?: string, files?: ProjectFiles, fileName = 'main.vi', listFiles?: () => string[]): AppManifest {
   let cfg: ContainerDef | null = null;
   const problems: string[] = [];
   try {
     const program = parse(tokenize(source));
-    cfg = files ? link(program, fileName, files).program.config : program.config;
+    cfg = files ? link(program, fileName, files, listFiles?.()).program.config : program.config;
   } catch {
     problems.push('The code has a syntax error; fix it first.');
   }
   const a = attrs(cfg);
-  const name = (text(a.get('app_name')) ?? text(a.get('title')) ?? fallbackName).trim() || 'Vi App';
+  const name = (text(a.get('name')) ?? fallbackName).trim() || 'Vi App';
   const slug = slugify(name);
 
   const rawId = text(a.get('id'));
@@ -113,5 +126,44 @@ export function appManifest(source: string, fallbackName: string, publisher?: st
   const s = attrs(splashDef);
   const splash = splashDef ? { color: color(s.get('color')) ?? '#FFFFFF', image: path(s.get('logo')) ?? path(s.get('image')) } : null;
 
-  return { name, id, idGiven: !!rawId, version, slug, icon: path(a.get('icon')), splash, problems };
+  // link: "myshop" or link: "myshop", "myshop.com": a word with a dot is the website
+  const linkExpr = a.get('link');
+  const linkWords = (linkExpr?.kind === 'array' ? linkExpr.elements : linkExpr ? [linkExpr] : []).map(text).filter((x): x is string => !!x);
+  const rawScheme = linkWords.find((w) => !w.includes('.')) ?? null;
+  const rawSite = linkWords.find((w) => w.includes('.')) ?? null;
+  let website: string | null = null;
+  if (rawSite) {
+    website = rawSite.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(website)) {
+      problems.push(`link "${rawSite}" should be a website like myshop.com.`);
+      website = null;
+    }
+  }
+  let scheme: string | null = null;
+  if (rawScheme) {
+    scheme = rawScheme.trim().replace(/:\/*$/, '').toLowerCase();
+    if (!/^[a-z][a-z0-9+.-]*$/.test(scheme)) {
+      problems.push(`link "${rawScheme}" should be one word of letters, like ${idPart(slug)}.`);
+      scheme = null;
+    }
+  }
+
+  const ADMOB = /^ca-app-pub-\d+~\d+$/;
+  let ads: AppManifest['ads'] = null;
+  const adsDef = cfg?.children.find((c) => c.name === 'ads');
+  const oneAd = text(a.get('ads'));
+  if (adsDef) {
+    const x = attrs(adsDef);
+    const android = text(x.get('android')), ios = text(x.get('ios'));
+    if (android && ios) ads = { android, ios };
+    else problems.push('ads: needs both an android: and an ios: AdMob app id.');
+  } else if (oneAd) ads = { android: oneAd, ios: oneAd };
+  if (ads && (!ADMOB.test(ads.android) || !ADMOB.test(ads.ios))) {
+    problems.push('ads: an AdMob app id looks like "ca-app-pub-1234567890123456~1234567890" (the app id, with ~, not an ad unit id).');
+    ads = null;
+  }
+
+  const mapsKey = text(a.get('maps_key'))?.trim() || null;
+
+  return { name, id, idGiven: !!rawId, version, slug, icon: path(a.get('icon')), splash, scheme, website, ads, mapsKey, problems };
 }

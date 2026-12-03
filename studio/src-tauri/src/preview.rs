@@ -549,7 +549,7 @@ pub fn preview_tunnel(app: AppHandle, preview: State<PreviewState>, enabled: boo
 /// Write generated files (path → content) into `<project>/.vi/expo/`. Unchanged files are skipped
 /// so Metro doesn't reload for nothing.
 #[tauri::command]
-pub fn preview_write(project: State<ProjectState>, project_dir: String, files: HashMap<String, String>) -> Result<Vec<String>, String> {
+pub fn preview_write(app: AppHandle, project: State<ProjectState>, project_dir: String, files: HashMap<String, String>) -> Result<Vec<String>, String> {
     let root = require_root(&project, &project_dir)?;
     let expo = root.join(".vi").join("expo");
     if !expo.is_dir() {
@@ -570,7 +570,88 @@ pub fn preview_write(project: State<ProjectState>, project_dir: String, files: H
     }
     // Images added since the preview started (`\assets\x.png` in code) must exist before Metro bundles.
     let _ = sync_assets(&root, &expo);
+    // config: packages: install the ones the preview doesn't have yet (in the background).
+    if written.iter().any(|w| w == "vi-packages.json") {
+        install_packages(app, expo);
+    }
     Ok(written)
+}
+
+/// A safe npm package name (optionally scoped, optionally with a version): nothing a shell reads specially.
+fn package_ok(p: &str) -> bool {
+    !p.is_empty()
+        && p.len() < 215
+        && !p.starts_with('-')
+        && p.chars().all(|c| c.is_ascii_alphanumeric() || "@/._-~".contains(c))
+        && !p.contains("..")
+}
+
+/// The name of a package without its version (`@scope/name@1.2` → `@scope/name`).
+fn package_name(p: &str) -> &str {
+    let at = if let Some(rest) = p.strip_prefix('@') { rest.find('@').map(|i| i + 1) } else { p.find('@') };
+    at.map_or(p, |i| &p[..i])
+}
+
+/// A package with its own Android / iOS code (or a config plugin that changes the native project)
+/// needs a phone build; Expo Go only has the native code Expo ships with.
+fn has_native_code(dir: &Path) -> bool {
+    if dir.join("android").is_dir() || dir.join("ios").is_dir() || dir.join("app.plugin.js").is_file() {
+        return true;
+    }
+    fs::read_dir(dir).map(|rd| rd.flatten().any(|e| e.path().extension().is_some_and(|x| x == "podspec"))).unwrap_or(false)
+}
+
+/// `npx expo install` the packages from vi-packages.json that node_modules lacks. Metro picks them up
+/// when it finishes; the Preview log shows what happened.
+fn install_packages(app: AppHandle, expo: PathBuf) {
+    let Ok(text) = fs::read_to_string(expo.join("vi-packages.json")) else { return };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { return };
+    let wanted: Vec<String> = v.get("packages").and_then(|x| x.as_array()).map(|a| {
+        a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()
+    }).unwrap_or_default();
+    let mut missing = Vec::new();
+    for p in wanted {
+        if !package_ok(&p) {
+            log(&app, "system", format!("⚠ \"{p}\" is not an npm package name; skipped"));
+            continue;
+        }
+        if !expo.join("node_modules").join(package_name(&p)).join("package.json").is_file() {
+            missing.push(p);
+        }
+    }
+    if missing.is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut args = vec!["npx", "expo", "install"];
+        args.extend(missing.iter().map(String::as_str));
+        log(&app, "system", format!("$ {}", args.join(" ")));
+        let mut cmd = shell(&args);
+        cmd.current_dir(&expo).env("FORCE_COLOR", "0").env("EXPO_NO_TELEMETRY", "1");
+        match cmd.output() {
+            Ok(out) => {
+                for line in String::from_utf8_lossy(&out.stdout).lines().chain(String::from_utf8_lossy(&out.stderr).lines()) {
+                    if !line.trim().is_empty() {
+                        log(&app, "stdout", line.to_string());
+                    }
+                }
+                if out.status.success() {
+                    for p in &missing {
+                        let name = package_name(p);
+                        let note = if has_native_code(&expo.join("node_modules").join(name)) {
+                            format!("{name} has native code: it works in a phone build, not in Expo Go")
+                        } else {
+                            format!("{name} works in Expo Go")
+                        };
+                        log(&app, "system", format!("Installed {name}. {note}"));
+                    }
+                } else {
+                    log(&app, "system", format!("⚠ Could not install {}. See the lines above.", missing.join(", ")));
+                }
+            }
+            Err(e) => log(&app, "system", format!("⚠ Could not run npx expo install: {e}")),
+        }
+    });
 }
 
 /// Copy `<project>/assets/` into `<project>/.vi/expo/assets/`, so `require('./assets/…')` in the
@@ -657,6 +738,28 @@ pub async fn check_node() -> NodeInfo {
     })
     .await
     .unwrap_or(NodeInfo { node: None, npm: None, npx: None })
+}
+
+#[cfg(test)]
+mod native_tests {
+    use super::*;
+
+    #[test]
+    fn native_code_is_found() {
+        let base = std::env::temp_dir().join(format!("vi-native-test-{}", std::process::id()));
+        let js = base.join("plain");
+        let native = base.join("native");
+        let pod = base.join("pod");
+        for d in [&js, &native.join("android"), &pod] {
+            fs::create_dir_all(d).unwrap();
+        }
+        fs::write(js.join("index.js"), "").unwrap();
+        fs::write(pod.join("Thing.podspec"), "").unwrap();
+        assert!(!has_native_code(&js));
+        assert!(has_native_code(&native));
+        assert!(has_native_code(&pod));
+        let _ = fs::remove_dir_all(&base);
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,28 @@
+<# Three small cards: X's wins, draws, O's wins.
+   The card of the player whose turn it is lights up. #>
+scoreboard:
+  size: max, auto
+  arrange: center
+  space_between: 10
+  children:
+    score_card("X", x_wins, violet, violet_soft)
+    score_card("Draws", draws, muted, white)
+    score_card("O", o_wins, coral, coral_soft)
+
+score_card(label, value, accent, glow):
+  size: 30, auto
+  color: glow if (label == current_player and not game_over) else white
+  shape: rounded
+  arrange: center
+  space_inside: top bottom 12
+  children:
+    score_value(value, accent)
+    score_label(label)
+
+score_value(value, accent):
+  text: "{value}"
+  text_style: 26, bold, accent
+
+score_label(label):
+  text: label
+  text_style: 13, semibold, muted

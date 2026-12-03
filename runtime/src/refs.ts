@@ -139,23 +139,21 @@ class RefImpl implements Ref {
   get children(): Ref[] { return childrenOf(this.path); }
   get(attr: string): unknown { return getAttr(this.path, attr); }
   set(attrs: Attrs): void { modify(this.path, attrs); }
+  at(x: number, y?: number): Ref {
+    if (y !== undefined) return this.child(instanceName(Math.floor(Number(x)), Math.floor(Number(y))));
+    const p = this.path;
+    return new RefImpl(() => {
+      const group = groupOf(p);
+      const hit = group[Math.floor(Number(x))];
+      return hit ? hit[0] : `${p}/#${x}`;
+    });
+  }
   toString(): string { return `Ref(${this.path})`; }
 }
 
 export function ref(path: string): Ref {
   const p = String(path);
   return new RefImpl(() => p);
-}
-
-/** Ref to the container whose `id` attribute equals `id` (resolved lazily). */
-export function byId(id: string | number): Ref {
-  return new RefImpl(() => {
-    for (const [full, e] of registry) {
-      const own = overridesFor(full, e.base).id ?? e.attrs.id;
-      if (own !== undefined && String(own) === String(id)) return full;
-    }
-    return `#id:${id}`;
-  });
 }
 
 export const isRef = (v: unknown): v is Ref => v instanceof RefImpl;

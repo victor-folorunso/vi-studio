@@ -23,6 +23,8 @@ export function exprChildren(e: Expr): Expr[] {
       return [e.operand];
     case 'ternary':
       return [e.condition, e.thenExpr, e.elseExpr];
+    case 'duration':
+      return [e.value];
     case 'member':
       return [e.object];
     case 'index':
@@ -31,6 +33,11 @@ export function exprChildren(e: Expr): Expr[] {
       return [e.callee, ...e.args];
     case 'method_call':
       return [e.object, ...e.args];
+    case 'action': {
+      const out: Expr[] = [];
+      eachStmt(e.body, (s) => out.push(...stmtExprs(s)));
+      return out;
+    }
   }
 }
 

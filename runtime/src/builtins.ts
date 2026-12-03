@@ -1,7 +1,10 @@
 // Pure built-in functions (no React Native imports, unit-tested).
 
+import { isDate } from './dates';
+import { pickLanguage } from './look';
 import { isRef } from './refs';
 import { commit, warnOnce } from './store';
+import { helper } from './values';
 
 /** Display formatting used for "{...}" interpolation. */
 export function str(v: unknown): string {
@@ -11,25 +14,51 @@ export function str(v: unknown): string {
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   if (isRef(v)) return str(v.get('text_content'));
   if (Array.isArray(v)) return v.map(str).join(', ');
+  if (isDate(v)) return v.toString();
+  if (typeof v === 'object') {
+    // { english: "Hi", yoruba: "Bawo" }: the language in use
+    const t = pickLanguage(v);
+    if (t !== undefined) return str(t);
+  }
   try { return JSON.stringify(v); } catch { return String(v); }
+}
+
+/** `x == empty`: no value, "", [] and {} are empty; 0 and false are not. */
+export function isEmpty(v: unknown): boolean {
+  if (v === undefined || v === null) return true;
+  if (typeof v === 'string') return v.length === 0;
+  if (Array.isArray(v)) return v.length === 0;
+  if (isRef(v)) return false;
+  if (typeof v === 'object') return Object.keys(v as object).length === 0;
+  return false;
 }
 
 /** `x.field`: a Ref gives the attribute, anything else the property. Never throws. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function get(obj: unknown, field: string): any { // any: generated code assigns it to typed state
   if (obj === undefined || obj === null) return undefined;
-  if (isRef(obj)) return obj.get(field);
-  if (field === 'length' && (Array.isArray(obj) || typeof obj === 'string')) return obj.length;
+  if (isRef(obj)) return field === 'count' ? obj.children.length : obj.get(field);
+  // an object's own field wins over a helper word (task.date is the task's date)
+  if (typeof obj === 'object' && !Array.isArray(obj) && field in (obj as object)) return (obj as Record<string, unknown>)[field];
+  if (Array.isArray(obj) || typeof obj === 'string') {
+    // list helpers: items.count, items.first, items.last
+    if (field === 'count') return obj.length;
+    if (field === 'first') return obj[0];
+    if (field === 'last') return obj[obj.length - 1];
+  }
+  const h = helper(obj, field);
+  if (h) return h.value;
   return (obj as Record<string, unknown>)[field];
 }
 
-export function length(v: unknown): number {
-  if (v === undefined || v === null) return 0;
-  if (Array.isArray(v) || typeof v === 'string') return v.length;
-  if (isRef(v)) return v.children.length;
-  if (typeof v === 'object') return Object.keys(v).length;
-  warnOnce(`length:${typeof v}`, `length() of a ${typeof v} is 0`);
-  return 0;
+/** `a == b` where one side is a container: containers compare by name (pages.page == home_page). */
+export function sameThing(a: unknown, b: unknown): boolean {
+  const name = (x: unknown): unknown => {
+    if (!isRef(x)) return x;
+    const last = x.path.split('.').pop() ?? x.path;
+    return last.replace(/\/.*$/, '');
+  };
+  return same(name(a), name(b));
 }
 
 /** Python-style range: [a, b) step 1; range(n) = [0, n). */
@@ -63,6 +92,8 @@ function isArray(arr: unknown, fn: string): arr is unknown[] {
 }
 
 export function indexOf<T>(arr: T[], item: T): number {
+  // text.has("@"): a text has a part
+  if (typeof arr === 'string') return (arr as string).indexOf(String(item ?? ''));
   if (!isArray(arr, 'index')) return -1;
   const i = arr.indexOf(item);
   return i >= 0 ? i : arr.findIndex((x) => same(x, item));
@@ -70,6 +101,11 @@ export function indexOf<T>(arr: T[], item: T): number {
 
 export function add<T>(arr: T[], item: T): void {
   if (isArray(arr, 'add')) arr.push(item);
+}
+
+/** items.clear(): remove every item. */
+export function clear(arr: unknown[]): void {
+  if (isArray(arr, 'clear')) arr.length = 0;
 }
 
 export function remove<T>(arr: T[], item: T): void {
@@ -104,6 +140,7 @@ export function every(seconds: number, action: () => unknown): TimerId | 0 {
   }
   const ms = Math.max(MIN_INTERVAL_MS, Number(seconds) * 1000 || 0);
   const id = setInterval(() => {
+    if (paused) return;
     try {
       const r = action();
       if (r && typeof (r as Promise<unknown>).then === 'function') (r as Promise<unknown>).then(commit, commit);
@@ -114,6 +151,48 @@ export function every(seconds: number, action: () => unknown): TimerId | 0 {
   }, ms);
   timers.add(id);
   return id;
+}
+
+/** after(seconds, action): run the action once, later. Returns the timer, for stop(). */
+export function after(seconds: number, action: () => unknown): TimerId | 0 {
+  if (typeof action !== 'function') {
+    warnOnce('after:action', 'after() needs an action, like after(2 seconds, spawn())');
+    return 0;
+  }
+  const fire = () => {
+    if (paused) {
+      // the game is paused: go off once it carries on
+      const t = setTimeout(fire, 100);
+      timers.add(t);
+      return;
+    }
+    timers.delete(id);
+    try {
+      const r = action();
+      if (r && typeof (r as Promise<unknown>).then === 'function') (r as Promise<unknown>).then(commit, commit);
+    } catch (e) {
+      warnOnce(`after:${String(e)}`, `error in an after() action: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    commit();
+  };
+  const id = setTimeout(fire, Math.max(0, Number(seconds) * 1000 || 0));
+  timers.add(id);
+  return id;
+}
+
+// ── pause() / play() with no box: the whole game ────────
+let paused = false;
+const pauseListeners = new Set<(p: boolean) => void>();
+export const isPaused = (): boolean => paused;
+export function setPaused(p: boolean): void {
+  if (paused === p) return;
+  paused = p;
+  for (const l of [...pauseListeners]) l(p);
+  commit();
+}
+export function onPause(l: (p: boolean) => void): () => void {
+  pauseListeners.add(l);
+  return () => { pauseListeners.delete(l); };
 }
 
 /** stop(timer): stop a timer from every(). Anything else (0, undefined, a stopped timer) is ignored. */
@@ -152,6 +231,14 @@ export function screen(name: string): boolean {
   }
   const hi = typeof max === 'number' ? max : Infinity;
   return screenWidth >= lo && screenWidth < hi;
+}
+
+/** phone / tablet / desktop: the screen's width class (phone < 600 ≤ tablet < 1024 ≤ desktop). */
+export function device(kind: string): boolean {
+  const w = screenWidth || 390;
+  if (kind === 'phone') return w < 600;
+  if (kind === 'tablet') return w >= 600 && w < 1024;
+  return w >= 1024;
 }
 
 // ── console output: print() ─────────────────────────────

@@ -4,9 +4,7 @@ import {
   ATTRIBUTES,
   CONFIG_KEYS,
   SPLASH_KEYS,
-  STYLE_KEYS,
   type AttributeEntry,
-  type ValueKind,
 } from '../vocab';
 import type { Block } from './context';
 import type { DocState } from './document';
@@ -15,14 +13,6 @@ import { type Scope, type Sym, type SymbolTable, type WCtx } from './symbols';
 export const ATTR_BY_NAME = new Map<string, AttributeEntry>(ATTRIBUTES.map((a) => [a.name, a]));
 export const CONFIG_BY_NAME = new Map<string, AttributeEntry>(CONFIG_KEYS.map((a) => [a.name, a]));
 export const SPLASH_BY_NAME = new Map<string, AttributeEntry>(SPLASH_KEYS.map((a) => [a.name, a]));
-export const STYLE_BY_NAME = new Map(STYLE_KEYS.map((a) => [a.name, a]));
-
-/** Value kind of a style key inside `text_content_style: [ … ]`. */
-export function styleKind(key: string): ValueKind {
-  if (key === 'font') return 'font';
-  if (key === 'color') return 'color';
-  return 'number';
-}
 
 /** Source text of a range. */
 export function textOf(st: DocState, l: Loc): string {
@@ -117,7 +107,7 @@ export function symDetail(st: DocState, s: Sym): string {
   }
 }
 
-const SUMMARY_ATTRS = ['type', 'width', 'height', 'color', 'shape', 'text_content', 'repeat_by', 'children', 'on_click', 'id'];
+const SUMMARY_ATTRS = ['button', 'input', 'icon', 'size', 'color', 'shape', 'text', 'repeat', 'children', 'on_tap'];
 
 /** Key attributes of a container, as a code block. */
 export function containerSummary(st: DocState, s: Sym): string {
@@ -133,9 +123,9 @@ export function containerSummary(st: DocState, s: Sym): string {
   return '```vi\n' + [head, ...lines].join('\n') + '\n```';
 }
 
-/** Constant `repeat_by: cols, rows` of a container. */
+/** Constant `repeat: cols, rows` of a container. */
 export function repeatDims(s: Sym): number[] | null {
-  const a = (s.attributes ?? []).filter((x) => x.name === 'repeat_by').pop();
+  const a = (s.attributes ?? []).filter((x) => x.name === 'repeat').pop();
   if (!a) return null;
   const v: Expr = a.value;
   const els = v.kind === 'array' ? v.elements : [v];
@@ -145,24 +135,6 @@ export function repeatDims(s: Sym): number[] | null {
     else return null;
   }
   return out.length >= 2 ? out : null;
-}
-
-/** Instance names X{c}Y{r}(Z{z}) of a repeated container (capped). */
-export function instanceNames(s: Sym, cap = 200): string[] {
-  const d = repeatDims(s);
-  if (!d) return [];
-  const out: string[] = [];
-  const [cols, rows, depth] = d;
-  const zs = depth !== undefined ? depth : 1;
-  for (let z = 0; z < zs; z++) {
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        out.push(`X${x}Y${y}` + (depth !== undefined ? `Z${z}` : ''));
-        if (out.length >= cap) return out;
-      }
-    }
-  }
-  return out;
 }
 
 /** All names visible from a scope chain (innermost first, shadowed ones dropped). */
@@ -258,7 +230,7 @@ export function ancestorsOf(t: SymbolTable, s: Sym): Set<Sym> {
 /** Markdown for an attribute entry. */
 export function attrMarkdown(a: AttributeEntry, heading = 'attribute'): string {
   let md = `**${a.name}** _(${heading})_ \`${a.detail}\`\n\n${a.doc}`;
-  if (a.forType) md += `\n\nUsed with \`type: ${a.forType}\`.`;
+  if (a.forType) md += `\n\nFor an \`${a.forType}:\` container.`;
   if (a.unsupported) md += '\n\n_Not supported in the preview yet._';
   return md;
 }

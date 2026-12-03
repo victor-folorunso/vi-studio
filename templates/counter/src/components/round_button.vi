@@ -1,0 +1,14 @@
+<# A round button that changes the count by `amount`.
+   The big one (the + 1) is filled; the others are soft. #>
+round_button(amount, size, filled):
+  size: size
+  color: violet if (filled) else violet_soft
+  shape: circle
+  arrange: center
+  children:
+    round_button_label(amount, filled)
+  on_tap: change(amount)
+
+round_button_label(amount, filled):
+  text: "+{amount}" if (amount > 0) else "{amount}"
+  text_style: 26 if (filled) else 18, bold, white if (filled) else violet

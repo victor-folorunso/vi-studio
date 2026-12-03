@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { byId, getAttr, matches, modify, overridesFor, ref, register, resetRefs, unregister, type Entry } from '../src/refs';
+import { getAttr, matches, modify, overridesFor, ref, register, resetRefs, unregister, type Entry } from '../src/refs';
 
 const entry = (attrs: object, base: string, parent: string | null, x = 0, y = 0, repeated = false): Entry =>
   ({ attrs: { ...attrs }, base, parent, x, y, z: 0, repeated });
@@ -75,13 +75,6 @@ describe('Ref', () => {
   it('overrides set before the first render still apply (by suffix)', () => {
     modify('message', { visibility: false });
     expect(overridesFor('main_screen.message').visibility).toBe(false);
-  });
-
-  it('byId resolves lazily and survives unknown ids', () => {
-    register('main.input', entry({ id: 'new_task_input' }, 'main.input', 'main'));
-    modify('main.input', { text_content: 'Buy milk' });
-    expect(byId('new_task_input').get('text_content')).toBe('Buy milk');
-    expect(byId(404).get('text_content')).toBeUndefined();
   });
 
   it('unregister only removes the current entry', () => {

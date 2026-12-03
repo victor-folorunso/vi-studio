@@ -15,9 +15,9 @@ function containerDetail(st: DocState, s: Sym): string {
   const parts: string[] = [];
   if (s.isMain) parts.push('main');
   if (s.kind === 'parameterised_container') parts.push(`(${(s.fnDef?.params ?? []).join(', ')})`);
-  const type = (s.attributes ?? []).find((a) => a.name === 'type');
-  if (type) parts.push(textOf(st, type.value.loc));
-  const rep = (s.attributes ?? []).find((a) => a.name === 'repeat_by');
+  const kind = (s.attributes ?? []).find((a) => ['button', 'input', 'search', 'icon', 'link', 'image', 'audio', 'video'].includes(a.name));
+  if (kind) parts.push(kind.name);
+  const rep = (s.attributes ?? []).find((a) => a.name === 'repeat');
   if (rep) parts.push(`× ${short(textOf(st, rep.value.loc), 20)}`);
   return parts.join(' ');
 }

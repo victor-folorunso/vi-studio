@@ -1,0 +1,74 @@
+<# The score at the top while you play #>
+score_display:
+  visible: state == "playing"
+  size: 40, auto
+  text: "{score}"
+  text_style: 48, bold, white
+  arrange: center
+  place: 50, 9
+
+<# Before the first tap #>
+ready_card:
+  size: 80, auto
+  place: 50, 25
+  color: panel
+  shape: rounded
+  space_inside: top bottom 28
+  space_between: 8
+  arrange: center
+  visible: state == "ready"
+  children:
+    game_title
+    game_tagline
+    tap_hint
+    best_line
+
+  game_title:
+    text: "Comet Glide"
+    text_style: 34, bold, white
+
+  game_tagline:
+    text: "Weave through the gates of light"
+    text_style: 15, text_soft
+
+  tap_hint:
+    text: "Tap to fly"
+    text_style: 18, bold, comet_core
+    space_around: top 16
+
+  best_line:
+    text: "Best: {best}"
+    text_style: 14, text_soft
+
+<# After a crash #>
+over_card:
+  size: 80, auto
+  place: 50, 25
+  color: panel
+  shape: rounded
+  space_inside: top bottom 28
+  space_between: 6
+  arrange: center
+  visible: state == "over"
+  children:
+    over_title
+    over_score
+    over_best
+    over_hint
+
+  over_title:
+    text: "Comet down!"
+    text_style: 28, bold, white
+
+  over_score:
+    text: "{score}"
+    text_style: 64, bold, comet_core
+
+  over_best:
+    text: "New best!" if (score == best and score > 0) else "Best: {best}"
+    text_style: 16, semibold, text_soft
+
+  over_hint:
+    text: "Tap to try again"
+    text_style: 15, text_soft
+    space_around: top 14

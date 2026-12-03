@@ -1,0 +1,52 @@
+<# A counter with a goal.
+   config.vi    app name, icon and splash screen
+   theme.vi     colours
+   counter.vi   the count and the functions that change it
+   components/  the pieces the screen is built from #>
+
+main home:
+  color: page
+  space_inside: top bottom 24, left right 20
+  space_between: 24
+  arrange: top center
+  children:
+    header
+    space_above
+    progress_card
+    space_below
+    buttons
+    reset_link
+
+  header:
+    size: max, auto
+    space_between: 4
+    children:
+      eyebrow
+      title
+
+    eyebrow:
+      text: "COUNTER"
+      text_style: 13, bold, violet
+
+    title:
+      text: "Today's tally"
+      text_style: 30, bold, ink
+
+  buttons:
+    size: max, auto
+    arrange: row, center
+    space_between: 20
+    children:
+      round_button(-1, 18, false)
+      round_button(1, 26, true)
+      round_button(5, 18, false)
+
+  reset_link:
+    text: "Start over"
+    text_style: muted, underline
+    on_tap: start_over()
+
+<# The two spaces share the free height: the card floats in the middle
+   and the buttons sit low, near your thumb. #>
+space_above, space_below:
+  size: auto, max

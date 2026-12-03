@@ -1,7 +1,8 @@
 /**
- * Nest single-use containers: a top-level container that exactly one other top-level
+ * Nest single-use containers ("Move in"): a top-level container that exactly one other top-level
  * container lists in its `children` (and that nothing else mentions) moves inside that
- * parent's block. It becomes private to the parent, the file gets shorter at the top
+ * parent's block: in place of its name when the children are written one per line, else at
+ * the end of the parent's block. It becomes private to the parent, the file gets shorter at the top
  * level and the parent can be folded as one unit. Applied recursively: a container used
  * only by a nested one ends up nested under it.
  *
@@ -122,6 +123,19 @@ export function nestPlan(st: DocState): Map<string, string> {
   return plan;
 }
 
+/** Line i of `lines` sits directly under a `children:` line (one child per line). */
+function underChildren(lines: string[], i: number): boolean {
+  const ind = lines[i]!.length - lines[i]!.trimStart().length;
+  for (let j = i - 1; j >= 0; j--) {
+    const t = lines[j]!;
+    if (!t.trim()) continue;
+    const ti = t.length - t.trimStart().length;
+    if (ti >= ind) continue;
+    return /^\s*children\s*:\s*((<#.*#>|#.*)\s*)?$/.test(t);
+  }
+  return false;
+}
+
 /** The whole-file rewrite, or null when nothing would change. */
 export function nestedText(doc: ViDocument): string | null {
   const st = stateOf(doc);
@@ -145,6 +159,15 @@ export function nestedText(doc: ViDocument): string | null {
       out.push(st.scan.info[l].inString ? text : indent(text, depth));
     }
     for (const k of kidsOf.get(name) ?? []) {
+      // children written as a block (one per line): the child's block takes the place of its name
+      const at = out.findIndex((line, i) => line.trim() === k && underChildren(out, i));
+      if (at >= 0) {
+        const depthAt = (out[at]!.length - out[at]!.trimStart().length) / 2;
+        const kid = render(k, depthAt);
+        // the child's own comment lines above its header come along
+        out.splice(at, 1, ...kid);
+        continue;
+      }
       out.push('');
       out.push(...render(k, depth + 1));
     }

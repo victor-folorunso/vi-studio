@@ -4,13 +4,27 @@
  * Layout of the output: header, imports, CONFIG, S (state), functions, container
  * components, App. Everything is deterministic: the same Program gives the same text.
  */
-import type { ContainerDef, Expr, Program } from '../ast';
+import type { ContainerDef, Expr, FunctionDef, Loc, Program } from '../ast';
+import { BUILTINS, COLOR_NAMES, colorHex } from '../vocab';
+
+const COLOR_WORDS: ReadonlySet<string> = new Set(COLOR_NAMES);
+
+/** `config: languages: english, yoruba` → ['english', 'yoruba']. */
+function configWords(program: Program, key: string): string[] | undefined {
+  const v = program.config?.attributes.find((a) => a.name === key)?.value;
+  if (!v) return undefined;
+  const items = v.kind === 'array' ? v.elements : [v];
+  return items.flatMap((x) => (x.kind === 'var' ? [x.name] : x.kind === 'literal' && typeof x.value === 'string' ? [x.value] : []));
+}
+import { eachStmt } from './walk';
+
+const BUILTIN_NAMES: ReadonlySet<string> = new Set(BUILTINS.map((b) => b.name));
 import type { Diagnostic } from '../diagnostics';
 import { analyze } from './analysis';
 import { writeContainer } from './containers';
 import { anyType, report, type ExprCtx, type Gen } from './context';
 import { MAX_LINE, Writer } from './emit';
-import { expr, objectCode, quotedPath } from './expressions';
+import { expr, needsUnit, objectCode, quotedPath } from './expressions';
 import { jsString, objKey } from './names';
 import { writeFunction } from './statements';
 
@@ -96,6 +110,8 @@ function configEntries(g: Gen, def: ContainerDef): string[] {
 
 function writeConfig(g: Gen, w: Writer, program: Program): void {
   const cfg = program.config;
+  const splash = cfg?.children.find((ch) => ch.name === 'splash');
+  needsUnit(g, splash?.attributes.find((a) => a.name === 'time')?.value, "the splash's time");
   if (!cfg || (cfg.attributes.length === 0 && cfg.children.length === 0)) {
     w.line(`const CONFIG${anyType(g)} = vi.config({});`);
     return;
@@ -110,6 +126,43 @@ function writeConfig(g: Gen, w: Writer, program: Program): void {
   w.line(`const CONFIG${anyType(g)} = vi.config({`);
   w.raw(inner.lines);
   w.line('});');
+}
+
+/** `themes:` → THEMES: each theme names its colours (`background: white`). */
+function writeThemes(g: Gen, w: Writer, program: Program): void {
+  const t = program.themes;
+  if (!t) return;
+  for (const a of t.attributes) {
+    report(g, 'warning', 'codegen/theme-shape', `Put '${a.name}' inside a theme, e.g. light: then ${a.name}: … on the line below`, a.nameLoc);
+  }
+  for (const theme of t.children) {
+    for (const a of theme.attributes) {
+      if (COLOR_WORDS.has(a.name)) {
+        report(g, 'error', 'codegen/reserved-name', `'${a.name}' is a built-in colour; give this theme colour another name (e.g. ${a.name}_tone)`, a.nameLoc);
+      }
+    }
+  }
+  w.line(`vi.themes(${objectCode(configEntries(g, t))});`);
+}
+
+/** The cloud key must be the public anon key: a service-role key in an app gives everyone full access. */
+function checkCloudKey(g: Gen, program: Program): void {
+  const sb = program.config?.children.find((ch) => ch.name === 'supabase');
+  const key = sb?.attributes.find((a) => a.name === 'key');
+  if (!key || key.value.kind !== 'literal' || typeof key.value.value !== 'string') return;
+  const k = key.value.value;
+  let role = '';
+  try {
+    const part = k.split('.')[1];
+    if (part) role = String(JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))).role ?? '');
+  } catch {
+    role = '';
+  }
+  if (k.startsWith('sb_secret_') || role === 'service_role') {
+    report(g, 'error', 'codegen/secret-key',
+      "This is a secret (service-role) key: anyone with the app could read and change everything. Use the public anon key ('publishable' key) from Supabase's API settings.",
+      key.value.loc);
+  }
 }
 
 function writeState(g: Gen, w: Writer, program: Program): void {
@@ -135,6 +188,15 @@ function writeState(g: Gen, w: Writer, program: Program): void {
   }
   const dynCtx: ExprCtx = { ...constCtx(), constMode: false };
   for (const [name, value] of deferred) w.line(`S.${name} = ${expr(g, value, dynCtx)};`);
+  // saved / secret / cloud variables: kept on the phone, in the keychain or in a cloud table
+}
+
+/** saved / secret / cloud variables (and the starting values reset() puts back). */
+function writeKeep(g: Gen, w: Writer, program: Program): void {
+  const kept = program.variables.filter((v) => v.keep);
+  if (kept.length === 0 && !g.usesReset) return;
+  const entries = kept.map((v) => `${objKey(v.name)}: ${jsString(v.keep === 'cloud' ? `cloud:${v.table ?? v.name}` : v.keep!)}`);
+  w.line(`vi.keep(S, ${objectCode(entries)});`);
 }
 
 /** What the program starts with: a main container (an app), a main function (a console program), or both. */
@@ -185,6 +247,8 @@ export function pickEntry(program: Program, opts: GenerateOptions = {}): Entry {
 }
 
 function checkProgram(g: Gen, program: Program, entry: Entry, library = false): void {
+  checkReservedNames(g, program);
+  checkAccessibility(g);
   if (entry.container === null && entry.fn === null && !library) {
     const first = program.containers[0];
     const loc = first ? first.nameLoc : { line: 1, col: 1, endLine: 1, endCol: 1 };
@@ -200,6 +264,98 @@ function checkProgram(g: Gen, program: Program, entry: Entry, library = false): 
       report(g, 'error', 'codegen/main-function', `The main function '${entry.fn}' runs on its own, so it cannot take parameters`, def.nameLoc);
     }
   }
+}
+
+/** A constant colour written in Vi (`red`, `gray[900]`, `"#336699"`) → #RRGGBB, else null. */
+function constColor(e: Expr | undefined): string | null {
+  if (!e) return null;
+  if (e.kind === 'var') return colorHex(e.name);
+  if (e.kind === 'index' && e.object.kind === 'var' && e.index.kind === 'literal' && typeof e.index.value === 'number') return colorHex(e.object.name, e.index.value);
+  if (e.kind === 'literal' && typeof e.value === 'string' && /^#[0-9a-f]{6}$/i.test(e.value)) return e.value;
+  return null;
+}
+
+/** WCAG contrast ratio of two #RRGGBB colours (1 to 21). */
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g2, b2] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g2! + 0.0722 * b2!;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x! + 0.05) / (y! + 0.05);
+}
+
+/**
+ * Piece 30: Studio warns about an icon you tap with nothing for a screen reader to say, and about text
+ * whose colour is too close to its background to read. (Tap areas are measured in the preview.)
+ */
+function checkAccessibility(g: Gen): void {
+  for (const info of g.a.ordered) {
+    const at = new Map(info.attributes.map((x) => [x.name, x] as const));
+    if (at.has('icon') && (at.has('on_tap') || at.has('on_hold')) && !at.has('spoken') && !at.has('text') && !at.has('button')) {
+      report(g, 'warning', 'codegen/spoken-missing',
+        `'${info.name}' is an icon you can tap, but a screen reader has nothing to say for it; add spoken: "…"`, at.get('icon')!.nameLoc);
+    }
+    const bg = constColor(at.get('color')?.value);
+    const style = at.get('text_style')?.value;
+    if (bg && style && (at.has('text') || at.has('button'))) {
+      const parts = style.kind === 'array' ? style.elements : [style];
+      const ink = parts.map(constColor).find((c): c is string => !!c);
+      if (ink && contrast(bg, ink) < 3) {
+        report(g, 'warning', 'codegen/low-contrast',
+          `The text colour of '${info.name}' is too close to its background to read easily; pick a lighter or darker one`, at.get('text_style')!.nameLoc);
+      }
+    }
+  }
+}
+
+/** The project's JavaScript files, one import each (only the ones the program uses). */
+function jsImports(g: Gen): string[] {
+  const used = new Map<string, string>();
+  for (const { exp, mod } of g.js?.values() ?? []) used.set(mod, exp.file);
+  return [...used].sort(([a], [b]) => a.localeCompare(b)).map(([mod, file]) => `import * as ${mod} from './${file.replace(/\.(jsx?|tsx?)$/i, '')}';`);
+}
+
+/** Module aliases for the project's JavaScript files: J_confetti, J_charts, … */
+function jsTable(program: Program): Gen['js'] {
+  const mods = new Map<string, string>();
+  const out: NonNullable<Gen['js']> = new Map();
+  for (const exp of program.js ?? []) {
+    let mod = mods.get(exp.file);
+    if (!mod) {
+      const base = 'J_' + (exp.file.split('/').pop() ?? 'js').replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_]/g, '_');
+      mod = base;
+      for (let i = 2; [...mods.values()].includes(mod); i++) mod = `${base}${i}`;
+      mods.set(exp.file, mod);
+    }
+    out.set(exp.name, { exp, mod });
+  }
+  return out;
+}
+
+/** Built-in function names can't be reused for your own functions, variables or parameters. */
+function checkReservedNames(g: Gen, program: Program): void {
+  const bad = (name: string, what: string, loc: Loc) => {
+    if (BUILTIN_NAMES.has(name)) {
+      report(g, 'error', 'codegen/reserved-name', `'${name}' is the name of a built-in function; give your ${what} another name`, loc);
+    }
+  };
+  for (const v of program.variables) bad(v.name, 'variable', v.nameLoc);
+  for (const x of program.js ?? []) bad(x.name, `${x.kind} in ${x.file}`, x.loc);
+  const fns = (list: FunctionDef[]) => {
+    for (const f of list) {
+      bad(f.name, 'function', f.nameLoc);
+      for (const p of f.params) bad(p, 'value', f.nameLoc);
+      const nested: FunctionDef[] = [];
+      eachStmt(f.body, (st) => {
+        if (st.kind === 'function_def') nested.push(st.fn);
+        else if (st.kind === 'assign' && st.target.kind === 'var') bad(st.target.name, 'variable', st.target.loc);
+        else if (st.kind === 'for') bad(st.varName, 'loop name', st.loc);
+      });
+      fns(nested);
+    }
+  };
+  fns(program.functions);
 }
 
 function writeApp(g: Gen, w: Writer, program: Program, entry: Entry): void {
@@ -250,12 +406,13 @@ function writeApp(g: Gen, w: Writer, program: Program, entry: Entry): void {
  */
 function consoleScript(program: Program, entry: string): string {
   const a = analyze(program);
-  const g: Gen = { a, diagnostics: [], seen: new Set(), screenTargets: new Set(), components: new Set(), usesRow: false, ts: false };
+  const g: Gen = { a, diagnostics: [], seen: new Set(), screenTargets: new Set(), components: new Set(), ts: false };
   const w = new Writer();
   w.line('// Generated by Vi: console program (plain JavaScript; \'vi\' is passed in).');
   writeConfig(g, w, program);
   writeState(g, w, program);
   for (const f of a.functions.values()) if (!f.isComponent) writeFunction(g, w, f, null);
+  writeKeep(g, w, program);
   const fn = a.functions.get(entry);
   w.line(`return ${fn ? fn.js : 'undefined'}();`);
   return w.lines.join('\n') + '\n';
@@ -269,16 +426,19 @@ export function generate(program: Program, opts: GenerateOptions = {}): { files:
     seen: new Set(),
     screenTargets: new Set(),
     components: new Set(a.ordered.map((c) => c.component)),
-    usesRow: false,
+   
     ts: true,
+    js: jsTable(program),
   };
+  g.languages = configWords(program, 'languages');
   const entry = pickEntry(program, opts);
   checkProgram(g, program, entry, !!opts.library);
 
-  // The body is written first: the import line depends on what it uses (Row).
   const w = new Writer();
   section(w, 'Config');
   writeConfig(g, w, program);
+  writeThemes(g, w, program);
+  checkCloudKey(g, program);
   w.line();
   section(w, 'State (top-level variables)');
   writeState(g, w, program);
@@ -301,19 +461,37 @@ export function generate(program: Program, opts: GenerateOptions = {}): { files:
   });
 
   w.line();
+  const keepW = new Writer();
+  writeKeep(g, keepW, program);
+  if (keepW.lines.length) {
+    w.raw(keepW.lines);
+    w.line();
+  }
   writeApp(g, w, program, entry);
 
   const isConsole = !entry.container && !!entry.fn && a.functions.has(entry.fn);
   const head = [
     HEADER,
     "import React from 'react';",
-    `import { vi, Box, ${g.usesRow ? 'Row, ' : ''}${isConsole ? 'ViConsole' : 'ViApp'}, type Ctx, type Ref } from './vi/runtime';`,
+    `import { vi, Box, ${isConsole ? 'ViConsole' : 'ViApp'}, type Ctx, type Ref } from './vi/runtime';`,
+    ...jsImports(g),
     '',
   ];
   // A new version of the app (an edit in Studio) must not leave the old version's every() timers running.
   if (g.usesTimers) head.push('vi.stopTimers();', '');
   const text = [...head, ...w.lines].join('\n') + '\n';
   const files: Record<string, string> = { 'App.tsx': text };
+  // config: packages: npm packages the preview installs (Studio reads this file)
+  const packages = configWords(program, 'packages');
+  if (packages?.length) {
+    for (const p of packages) {
+      if (!/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(@[A-Za-z0-9._~-]+)?$/.test(p)) {
+        const at = program.config?.attributes.find((x) => x.name === 'packages')?.nameLoc;
+        if (at) report(g, 'error', 'codegen/bad-package', `"${p}" is not an npm package name`, at);
+      }
+    }
+    files['vi-packages.json'] = JSON.stringify({ packages }, null, 2) + '\n';
+  }
   if (isConsole) files['console.js'] = consoleScript(program, entry.fn!);
 
   const diagnostics = [...g.diagnostics].sort((x, y) => (x.file ?? '').localeCompare(y.file ?? '') || x.line - y.line || x.col - y.col);

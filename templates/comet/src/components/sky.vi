@@ -1,0 +1,6 @@
+<# A tiny star. Stars drift slowly left, behind everything else. #>
+star(s):
+  size: s.size
+  color: star_light
+  shape: circle
+  place: s.x, s.y

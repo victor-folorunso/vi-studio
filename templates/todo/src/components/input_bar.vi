@@ -1,0 +1,33 @@
+<# Add what was typed, then empty the field #>
+add_from_input():
+  add_task(new_task.text)
+  new_task:
+    text: ""
+
+<# A white bar with a text field and a round + button #>
+input_bar:
+  size: max, auto
+  color: white
+  shape: rounded
+  space_inside: 8
+  children:
+    new_task
+    add_button
+
+new_task:
+  input: "Add a task…"
+  size: 84, auto
+  on_submit: add_from_input()
+
+add_button:
+  size: 14
+  shape: circle
+  color: violet
+  arrange: center
+  on_tap: add_from_input()
+  children:
+    add_icon
+
+  add_icon:
+    icon: "plus"
+    text_style: 26, white

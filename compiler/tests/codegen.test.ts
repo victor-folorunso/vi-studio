@@ -24,6 +24,13 @@ function app(p: Program, check = true): string {
 function diags(p: Program) {
   return generate(p).diagnostics;
 }
+/** Compile Vi source and return App.tsx (asserting it type-checks). */
+function fromSrc(src: string): string {
+  const out = compile(src).files['App.tsx']!;
+  expect(typecheckApp(out)).toEqual([]);
+  return out;
+}
+const srcDiags = (src: string) => compile(src).diagnostics.map((d) => [d.code, d.line, d.message]);
 /** A program whose main container has the given attributes. */
 function withAttrs(attrs: Attribute[], extra: { variables?: VariableDef[]; functions?: FunctionDef[]; containers?: ContainerDef[]; config?: ContainerDef } = {}): Program {
   return program({
@@ -57,10 +64,10 @@ describe('output format', () => {
 });
 
 describe('expressions', () => {
-  const val = (e: Parameters<typeof attr>[1], extra = {}) => app(withAttrs([attr('text_content', e)], extra));
+  const val = (e: Parameters<typeof attr>[1], extra = {}) => app(withAttrs([attr('text', e)], extra));
 
   it('bare words become strings, colour shades and rgb use vi', () => {
-    expect(app(withAttrs([attr('color', v('red')), attr('width', v('max'))]))).toContain("color: 'red', width: 'max'");
+    expect(app(withAttrs([attr('color', v('red')), attr('size', v('max'))]))).toContain("color: 'red', size: 'max'");
     expect(val(idx(v('blue'), num(600)))).toContain("vi.shade('blue', 600)");
     expect(val(call('rgb', [num(1), num(2), num(3)]))).toContain('vi.rgb(1, 2, 3)');
   });
@@ -78,32 +85,27 @@ describe('expressions', () => {
   it('templates, arrays, ranges, objects, kvpairs and paths', () => {
     const vars = { variables: [variable('count', num(0))] };
     expect(val(tpl('Count: ', v('count'), ' `x` ${y}'), vars)).toContain('`Count: ${vi.str(S.count)} \\`x\\` \\${y}`');
-    expect(app(withAttrs([attr('margin', arr(num(1), num(2)))]))).toContain('margin: [1, 2]');
-    expect(app(withAttrs([attr('position', to(num(10), num(90)))]))).toContain('position: [10, 90]');
-    expect(app(withAttrs([attr('text_content_style', arr(kv('font', v('bold')), kv('font_size', num(16))))])))
-      .toContain("text_content_style: { font: 'bold', font_size: 16 }");
+    expect(app(withAttrs([attr('space_inside', arr(num(1), num(2)))]))).toContain('space_inside: [1, 2]');
+    expect(app(withAttrs([attr('place', to(num(10), num(90)))]))).toContain('place: [10, 90]');
+    expect(app(withAttrs([attr('text_style', arr(v('bold'), num(16)))]))).toContain("text_style: ['bold', 16]");
     expect(val(obj({ name: str('x'), 'two words': num(1) }))).toContain("{ name: 'x', 'two words': 1 }");
-    expect(app(withAttrs([attr('background_image', path('assets/bg.png'))]))).toContain("background_image: require('./assets/bg.png')");
+    expect(app(withAttrs([attr('image', path('assets/bg.png'))]))).toContain("image: require('./assets/bg.png')");
     expect(val(str("It's"))).toContain(`"It's"`);
   });
 
   it('builtins', () => {
     const vars = { variables: [variable('items', arr())] };
-    expect(val(call('length', [v('items')]), vars)).toContain('vi.length(S.items)');
-    expect(val(call('random', [bin('in', v('number'), call('range', [num(1), num(100)]))]))).toContain('vi.random(1, 100)');
+    expect(val(mem(v('items'), 'count'), vars)).toContain("vi.get(S.items, 'count')");
+    expect(val(call('random', [num(1), num(100)]))).toContain('vi.random(1, 100)');
     expect(val(call('range', [num(0), num(3)]))).toContain('vi.range(0, 3)');
   });
 
-  it('member access: state data, Refs, instances, ids, config', () => {
+  it('member access: state data, Refs, one copy with at(), config', () => {
     const vars = { variables: [variable('user', obj({ name: str('Al') }))] };
-    expect(val(mem(v('user'), 'name'), vars)).toContain('text_content: S.user.name');
-    const grid = container('grid', [attr('repeat_by', arr(num(3), num(3)))]);
-    expect(val(mem(mem(v('grid'), 'X1Y0'), 'text_content'), { containers: [grid] }))
-      .toContain("vi.get(vi.ref('grid').child('X1Y0'), 'text_content')");
-    expect(val(mem(mem(mem(v('grid'), 'children'), 'X1Y1'), 'color'), { containers: [grid] }))
-      .toContain("vi.get(vi.ref('grid').child('X1Y1'), 'color')");
-    expect(val(mem(mcall(v('t'), 'id', [v('abc')]), 'text_content'))).toContain("vi.get(vi.byId('abc'), 'text_content')");
-    expect(val(mem(v('config'), 'app_name'))).toContain('text_content: CONFIG.app_name');
+    expect(val(mem(v('user'), 'name'), vars)).toContain('text: S.user.name');
+    expect(fromSrc('main home:\n  children:\n    grid\n  text: grid.at(1, 0).text\n\ngrid:\n  repeat: 3, 3\n  size: 10\n'))
+      .toContain("text: vi.get(vi.ref('grid').at(1, 0), 'text')");
+    expect(val(mem(v('config'), 'app_name'))).toContain('text: CONFIG.app_name');
   });
 
   it('array methods', () => {
@@ -196,81 +198,83 @@ describe('statements and scoping', () => {
 });
 
 describe('async propagation', () => {
-  const p = withAttrs([attr('on_click', call('outer')), attr('on_long_press', arr(call('show'), call('plain')))], {
+  const p = withAttrs([attr('on_tap', call('outer')), attr('on_hold', arr(call('show'), call('plain')))], {
     containers: [container('message', [])],
     functions: [
-      fn('show', [], [modify('message', [attr('visibility', bool(true))]), ex(call('wait_sec', [num(3)])), modify('message', [attr('visibility', bool(false))])]),
+      fn('show', [], [modify('message', [attr('visible', bool(true))]), ex(call('wait', [num(3)])), modify('message', [attr('visible', bool(false))])]),
       fn('outer', [], [ex(call('show')), ex(call('plain'))]),
       fn('plain', [], [ret(num(1))]),
     ],
   });
   it('marks direct and transitive callers async and awaits inside them', () => {
     const out = app(p);
-    expect(out).toContain("async function show() {\n  vi.modify('message', { visibility: true });\n  await vi.wait(3);\n  vi.modify('message', { visibility: false });\n}");
+    expect(out).toContain("async function show() {\n  vi.modify('message', { visible: true });\n  await vi.wait(3);\n  vi.modify('message', { visible: false });\n}");
     expect(out).toContain('async function outer() {\n  await show();\n  plain();\n}');
     expect(out).toContain('function plain() {');
     expect(out).not.toContain('async function plain');
   });
   it('event handlers call without await; a list with an async call awaits in order', () => {
     const out = app(p);
-    expect(out).toContain('on_click: () => outer()');
-    expect(out).toContain('on_long_press: async () => { await show(); plain(); }');
+    expect(out).toContain('on_tap: () => outer()');
+    expect(out).toContain('on_hold: async () => { await show(); plain(); }');
   });
 });
 
 describe('modify', () => {
-  it('targets: container name, nested Ref, instance, parameter, loop variable', () => {
-    const screen = container('screen', [attr('repeat_by', arr(num(4), num(4)))]);
+  it('targets: container name, nested Ref, one copy, parameter, loop variable', () => {
+    const screen = container('screen', [attr('repeat', arr(num(4), num(4)))]);
     const parent = container('parent', [attr('children', arr(v('child')))], [container('child', [])]);
     const out = app(withAttrs([], {
       containers: [screen, parent],
       functions: [fn('f', ['cell'], [
         modify('screen', [attr('color', v('blue'))]),
-        modify(mem(mem(v('screen'), 'children'), 'X1Y1'), [attr('color', v('red'))]),
+        assign('one', mcall(v('screen'), 'at', [num(1), num(1)])),
+        modify('one', [attr('color', v('red'))]),
         modify(mem(v('parent'), 'child'), [attr('color', v('red'))]),
-        modify('cell', [attr('text_content', str(''))]),
+        modify('cell', [attr('text', str(''))]),
         forS('c', mem(v('screen'), 'children'), [modify('c', [attr('color', v('white'))])]),
       ])],
     }));
     expect(out).toContain("vi.modify('screen', { color: 'blue' });");
-    expect(out).toContain("vi.modify(vi.ref('screen').child('X1Y1'), { color: 'red' });");
+    expect(out).toContain("let one = vi.ref('screen').at(1, 1);\n  vi.modify(one, { color: 'red' });");
     expect(out).toContain("vi.modify(vi.ref('parent').child('child'), { color: 'red' });");
-    expect(out).toContain("vi.modify(cell, { text_content: '' });");
+    expect(out).toContain("vi.modify(cell, { text: '' });");
     expect(out).toContain("for (const c of vi.ref('screen').children) {\n    vi.modify(c, { color: 'white' });\n  }");
   });
 });
 
 describe('repeated containers', () => {
-  it('self reference is ctx.self and repeat_by.index is ctx.index', () => {
+  it('self reference is ctx.self and index is ctx.index', () => {
     const grid = container('grid', [
-      attr('repeat_by', arr(num(3), num(3))),
-      attr('text_content', tpl('#', mem(v('repeat_by'), 'index'))),
-      attr('on_click', call('make_move', [v('grid')])),
+      attr('repeat', arr(num(3), num(3))),
+      attr('text', tpl('#', v('index'))),
+      attr('on_tap', call('make_move', [v('grid')])),
     ]);
     const out = app(program({
       containers: [container('main_screen', [attr('children', arr(v('grid')))]), grid],
       functions: [fn('make_move', ['cell'], [])],
     }));
     expect(out).toContain('attrs={(ctx: Ctx) => ({');
-    expect(out).toContain('text_content: `#${vi.str(ctx.index)}`');
-    expect(out).toContain('on_click: () => make_move(ctx.self)');
+    expect(out).toContain('text: `#${vi.str(ctx.index)}`');
+    expect(out).toContain('on_tap: () => make_move(ctx.self)');
   });
 
-  it('container-local bindings (item: items[repeat_by.index])', () => {
-    const list = container('task_list', [
-      attr('repeat_by', arr(num(1), call('length', [v('items')]))),
-      attr('item', idx(v('items'), mem(v('repeat_by'), 'index'))),
-      attr('text_content', mem(v('item'), 'name')),
-    ]);
-    const out = app(program({ containers: [container('main_screen', [attr('children', arr(v('task_list')))]), list], variables: [variable('items', arr())] }));
-    expect(out).toContain("attrs={(ctx: Ctx) => {\n        let item = S.items[ctx.index];\n        return {\n          repeat_by: [1, vi.length(S.items)],\n          text_content: vi.get(item, 'name'),\n        };\n      }}");
-    expect(diags(program({ containers: [list] })).filter((d) => d.code === 'codegen/unknown-attribute')).toEqual([]);
+  it('repeat: item in items binds item to one entry per copy', () => {
+    const out = fromSrc('items = []\n\ntask_row:\n  repeat: item in items\n  text: item.name\n\nmain home:\n  children:\n    task_row\n');
+    expect(out).toContain("attrs={(ctx: Ctx) => {\n        let item = S.items[ctx.index];\n        return {\n          repeat_by: vi.get(S.items, 'count'),\n          text: vi.get(item, 'name'),\n        };\n      }}");
+    expect(compile('items = []\n\nmain task_row:\n  repeat: item in items\n  text: item.name\n').diagnostics).toEqual([]);
+  });
+
+  it('local names: an attribute line read by the other values', () => {
+    const out = fromSrc('main home:\n  label: "Hi"\n  text: label\n');
+    expect(out).toContain("let label = 'Hi';");
+    expect(out).toContain('text: label');
   });
 });
 
 describe('parameterised containers', () => {
   it('become components with props; body statements run before the Box', () => {
-    const card = fn('user_card', ['user'], [assign('label', mem(v('user'), 'name')), attrStmt('color', v('white')), attrStmt('text_content', v('label')), attrStmt('height', num(50))]);
+    const card = fn('user_card', ['user'], [assign('label', mem(v('user'), 'name')), attrStmt('color', v('white')), attrStmt('text', v('label')), attrStmt('size', arr(v('auto'), num(50)))]);
     const out = app(program({
       variables: [variable('john', obj({ name: str('John') }))],
       functions: [card],
@@ -278,18 +282,18 @@ describe('parameterised containers', () => {
     }));
     expect(out).toContain('<User_card user={S.john} />');
     expect(out).toContain("<User_card user={{ name: 'Sarah' }} />");
-    expect(out).toContain("function User_card({ user }: { user: any }) {\n  let label = vi.get(user, 'name');\n  return (\n    <Box name=\"user_card\" attrs={() => ({ color: 'white', text_content: label, height: 50 })} />\n  );\n}");
+    expect(out).toContain("function User_card({ user }: { user: any }) {\n  let label = vi.get(user, 'name');\n  return (\n    <Box name=\"user_card\" attrs={() => ({ color: 'white', text: label, size: ['auto', 50] })} />\n  );\n}");
     expect(out).not.toContain('function user_card(');
   });
 
-  it('per-instance bodies (repeat_by.index) run inside attrs and a children function', () => {
+  it('per-copy bodies (index) run inside attrs and a children function', () => {
     const out = app(program({ ...compile(readFileSync(join(fixtures, 'todo.vi'), 'utf8')).program! }));
     expect(out).toContain('{(ctx: Ctx) => {');
     expect(out).toContain('<Checkbox task={task} />');
   });
 
   it('warns on wrong argument count and errors when called like a function', () => {
-    const card = fn('card', ['a', 'b'], [attrStmt('height', num(1))]);
+    const card = fn('card', ['a', 'b'], [attrStmt('size', num(1))]);
     const d = diags(program({
       functions: [card, fn('f', [], [ex(call('card', [num(1), num(2)], L(9, 3, 7)))])],
       containers: [container('main_screen', [attr('children', arr(call('card', [num(1)], L(4, 14, 18))))])],
@@ -301,12 +305,12 @@ describe('parameterised containers', () => {
 
 describe('children', () => {
   it('nested and inline containers become their own components; locals resolve first', () => {
-    const header = container('header', [attr('height', num(15))], [], 3);
+    const header = container('header', [attr('size', num(15))], [], 3);
     const main = container('main_screen', [
       attr('children', arr(inline(header), v('body'), v('footer'))),
     ], [container('body', [attr('children', arr(v('footer')))], [], 5)]);
-    const footerGlobal = container('footer', [attr('height', num(10))], [], 9);
-    const other = container('other', [attr('children', arr(v('body'))), attr('text_content', mem(mem(v('main_screen'), 'body'), 'color'))], [container('body', [], [], 12)], 11);
+    const footerGlobal = container('footer', [attr('size', num(10))], [], 9);
+    const other = container('other', [attr('children', arr(v('body'))), attr('text', mem(mem(v('main_screen'), 'body'), 'color'))], [container('body', [], [], 12)], 11);
     const out = app(program({ containers: [main, footerGlobal, other], main: 'main_screen' }));
     expect(out).toContain('    <Box name="main_screen" attrs={() => ({})}>\n      <Header />\n      <Body />\n      <Footer />\n    </Box>');
     expect(out).toContain('function Body() {');
@@ -332,37 +336,30 @@ describe('children', () => {
 });
 
 describe('events', () => {
-  it('event_listeners are flattened; lists and bare function names become handlers', () => {
-    const out = app(withAttrs([
-      attr('event_listeners', arr(
-        kv('on_click', call('a')),
-        kv('on_long_press', arr(call('a'), call('b'))),
-        kv('on_swipe_down', v('b')),
-      )),
-      attr('on_swipe_left', call('go_back')),
-    ], { functions: [fn('a', [], []), fn('b', [], [])] }));
-    expect(out).toContain('on_click: () => a(),');
-    expect(out).toContain('on_long_press: () => { a(); b(); },');
+  it('lists and bare function names become handlers; on_swipe: becomes one handler per direction', () => {
+    const out = fromSrc('a():\n  print(1)\n\nb():\n  print(2)\n\nmain home:\n  on_tap: a()\n  on_hold: a(), b()\n  on_swipe:\n    down: b\n    left: go_back()\n');
+    expect(out).toContain('on_tap: () => a(),');
+    expect(out).toContain('on_hold: () => { a(); b(); },');
     expect(out).toContain('on_swipe_down: () => b(),');
     expect(out).toContain('on_swipe_left: () => vi.goBack(),');
-    expect(out).not.toContain('event_listeners');
   });
 
-  it('on_collide becomes a list of { a, b, run } rules', () => {
-    const rules = arr(kv(arr(v('a'), v('b')), call('hit', [])), kv(arr(v('a'), mem(v('box'), 'b')), arr(call('hit', []), call('hit', []))));
-    const prog = withAttrs([attr('event_listeners', arr(kv('on_collide', rules, L(6, 5, 15))))], {
-      functions: [fn('hit', [], [])],
-      containers: [container('a', []), container('b', []), container('box', [], [container('b', [])])],
-    });
-    const out = app(prog);
-    expect(out).toContain("on_collide: [{ a: 'a', b: 'b', run: () => hit() }, { a: 'a', b: 'box.b', run: () => { hit(); hit(); } }]");
-    expect(diags(prog).filter((d) => d.code === 'codegen/unsupported')).toEqual([]);
+  it('on_hit: becomes a list of { a, b, run } rules', () => {
+    const src = 'hit():\n  print(1)\n\nball:\n  size: 5\nwall:\n  size: 5\nbox:\n  children:\n    b2\n  b2:\n    size: 1\n\n'
+      + 'main home:\n  on_hit:\n    ball, wall: hit()\n    ball, box.b2: hit(), hit()\n  children:\n    ball\n    wall\n    box\n';
+    expect(fromSrc(src)).toContain("on_collide: [{ a: 'ball', b: 'wall', run: () => hit() }, { a: 'ball', b: 'box.b2', run: () => { hit(); hit(); } }]");
+    expect(compile(src).diagnostics).toEqual([]);
   });
 
-  it('on_collide warns about a bad rule and an unknown container', () => {
-    const d = diags(withAttrs([attr('on_collide', arr(kv(arr(v('nope')), arr()), kv(arr(v('ghost'), v('a')), arr())))]));
-    expect(d).toContainEqual(expect.objectContaining({ code: 'codegen/bad-collide' }));
-    expect(d).toContainEqual(expect.objectContaining({ code: 'codegen/unknown-container', message: "on_collide: no container named 'ghost'" }));
+  it('on_hit: warns about an unknown container', () => {
+    expect(srcDiags('main home:\n  on_hit:\n    ghost, home: print(1)\n')).toEqual([
+      ['codegen/unknown-container', 3, "on_hit: no container named 'ghost'"],
+    ]);
+  });
+
+  it('internal names written by hand are unknown attributes', () => {
+    const d = srcDiags('main home:\n  repeat_by: 3\n  on_collide: 1\n  on_swipe_left: go_back()\n');
+    expect(d.map((x) => x[0])).toEqual(['codegen/unknown-attribute', 'codegen/unknown-attribute', 'codegen/unknown-attribute']);
   });
 });
 
@@ -375,18 +372,18 @@ describe('config and screens', () => {
     const out = app(program({
       config: cfg,
       containers: [
-        container('main_screen', [attr('visibility', v('mobile')), attr('on_click', call('go_to', [v('settings_screen')]))]),
-        container('settings_screen', [attr('text_content', mem(v('config'), 'app_name'))]),
+        container('main_screen', [attr('visible', v('mobile')), attr('on_tap', call('go_to', [v('settings_screen')]))]),
+        container('settings_screen', [attr('text', mem(v('config'), 'app_name'))]),
       ],
       functions: [fn('f', [], [iff(v('desktop'), [ex(call('go_back'))])])],
     }));
     expect(out).toContain('const CONFIG: any = vi.config({');
     expect(out).toContain("  app_name: 'My App',\n  icon: require('./assets/icon.png'),\n  splash: {\n    color: 'blue',\n    duration: 3,\n  },\n  screens: {\n    mobile: [0, 600],\n    desktop: [1200, 'max'],\n  },\n});");
     expect(out).toContain("if (vi.screen('desktop')) {");
-    expect(out).toContain("on_click: () => vi.goTo('settings_screen')");
+    expect(out).toContain("on_tap: () => vi.goTo('settings_screen')");
     expect(out).toContain('screens={{\n        main_screen: Main_screen,\n        settings_screen: Settings_screen,\n      }}');
     // keyword attributes keep bare words as strings
-    expect(out).toContain("visibility: 'mobile'");
+    expect(out).toContain("visible: 'mobile'");
   });
 
   it('state initialisers that read other state are assigned after S exists', () => {
@@ -412,21 +409,21 @@ describe('diagnostics', () => {
   });
 
   it('unknown function, with the callee loc', () => {
-    const d = diags(withAttrs([attr('on_click', call('display', [num(1)], L(4, 13, 20)))]));
+    const d = diags(withAttrs([attr('on_tap', call('display', [num(1)], L(4, 13, 20)))]));
     expect(d).toEqual([expect.objectContaining({ code: 'codegen/unknown-function', severity: 'error', line: 4, col: 13, endCol: 20 })]);
   });
 
   it('unknown and duplicate attributes, unsupported features', () => {
     const d = diags(withAttrs([
       attr('colour', v('red'), 2),
-      attr('width', num(1), 3),
+      attr('size', num(1), 3),
       attr('shape', v('cube', L(4, 10, 14)), 4),
-      attr('width', num(2), 5),
+      attr('size', num(2), 5),
     ]));
     expect(d).toContainEqual(expect.objectContaining({ code: 'codegen/unknown-attribute', severity: 'warning', line: 2, col: 3, endCol: 9 }));
     expect(d).toContainEqual(expect.objectContaining({ code: 'codegen/duplicate-attribute', severity: 'warning', line: 3 }));
     expect(d).toContainEqual(expect.objectContaining({ code: 'codegen/unsupported', line: 4, col: 10 }));
-    expect(app(withAttrs([attr('width', num(1), 3), attr('width', num(2), 5)]))).toContain('width: 2 })');
+    expect(app(withAttrs([attr('size', num(1), 3), attr('size', num(2), 5)]))).toContain('size: 2 })');
   });
 
   it('imports: URL and local files', () => {
@@ -435,15 +432,10 @@ describe('diagnostics', () => {
     expect(d).toEqual([]);
   });
 
-  it('examples: counter and todo are clean; tictactoe warns about grid width/height set twice', () => {
-    for (const n of ['counter', 'todo']) {
+  it('examples: counter, todo and tictactoe are clean', () => {
+    for (const n of ['counter', 'todo', 'tictactoe']) {
       expect(compile(readFileSync(join(fixtures, `${n}.vi`), 'utf8')).diagnostics).toEqual([]);
     }
-    const d = compile(readFileSync(join(fixtures, 'tictactoe.vi'), 'utf8')).diagnostics;
-    expect(d.map((x) => [x.code, x.line, x.message])).toEqual([
-      ['codegen/duplicate-attribute', 44, "'width' is set again on line 48; this value is ignored"],
-      ['codegen/duplicate-attribute', 45, "'height' is set again on line 49; this value is ignored"],
-    ]);
   });
 });
 
@@ -464,112 +456,92 @@ describe('golden: docs/language/examples.md', () => {
 
 describe('duplicates and vocabulary', () => {
   it('warns on parser-reported duplicates (ContainerDef.duplicates) at the overridden line', () => {
-    const c = container('main_screen', [attr('width', num(2), 5)]);
-    c.duplicates = [attr('width', num(1), 3)];
+    const c = container('main_screen', [attr('size', num(2), 5)]);
+    c.duplicates = [attr('size', num(1), 3)];
     expect(diags(program({ containers: [c] }))).toEqual([
-      expect.objectContaining({ code: 'codegen/duplicate-attribute', line: 3, message: "'width' is set again on line 5; this value is ignored" }),
+      expect.objectContaining({ code: 'codegen/duplicate-attribute', line: 3, message: "'size' is set again on line 5; this value is ignored" }),
     ]);
   });
 
   it('play() maps to vi.play, item is a binding, media attributes compile, only colours get shades', () => {
-    const out = app(withAttrs([attr('on_click', call('play', [str('a.mp3')])), attr('item', num(1)), attr('text_content', mem(v('item'), 'name')), attr('color', idx(v('grey'), num(200)))]));
-    expect(out).toContain("on_click: () => vi.play('a.mp3')");
+    const out = app(withAttrs([attr('on_tap', call('play', [str('a.mp3')])), attr('item', num(1)), attr('text', mem(v('item'), 'name')), attr('color', idx(v('grey'), num(200)))]));
+    expect(out).toContain("on_tap: () => vi.play('a.mp3')");
     expect(out).toContain("vi.shade('grey', 200)");
     expect(out).not.toMatch(/item: 1/);
-    expect(app(withAttrs([attr('text_content', idx(v('foo'), num(1)))]))).toContain("'foo'[1]");
-    const d = diags(withAttrs([attr('audio_content', path('assets/x.mp3'), 7), attr('video_content', str('https://x.test/v.mp4'))]));
+    expect(app(withAttrs([attr('text', idx(v('foo'), num(1)))]))).toContain("'foo'[1]");
+    const d = diags(withAttrs([attr('audio', path('assets/x.mp3'), 7), attr('video', str('https://x.test/v.mp4'))]));
     expect(d.filter((x) => x.code === 'codegen/unsupported')).toEqual([]);
-    expect(app(withAttrs([attr('audio_content', path('assets/x.mp3'))]))).toContain("audio_content: require('./assets/x.mp3')");
+    expect(app(withAttrs([attr('audio', path('assets/x.mp3'))]))).toContain("audio: require('./assets/x.mp3')");
   });
 });
 
 describe('quoted asset paths', () => {
-  it('warn and still require the file', () => {
-    const cfg = container('config', [attr('icon', str('\\assets\\icon.png', L(2, 9, 27)))]);
-    const p = program({ config: cfg, containers: [container('main_screen', [attr('background_image', str('\\assets\\bg.png', L(5, 21, 37)))])] });
-    const out = app(p);
-    expect(out).toContain("const CONFIG: any = vi.config({ icon: require('./assets/icon.png') });");
-    expect(out).toContain("background_image: require('./assets/bg.png')");
-    expect(diags(p).map((d) => [d.code, d.line])).toEqual([['codegen/quoted-path', 2], ['codegen/quoted-path', 5]]);
+  it('warn and say to write @name', () => {
+    expect(srcDiags('config:\n  icon: "assets/icon.png"\n\nmain home:\n  image: "/assets/bg.png"\n')).toEqual([
+      ['codegen/quoted-path', 2, 'Asset files are written with @ and no quotes, e.g. @icon.png'],
+      ['codegen/quoted-path', 5, 'Asset files are written with @ and no quotes, e.g. @bg.png'],
+    ]);
   });
 });
 
 describe('docs/language/syntax-tour.vi', () => {
-  it('compiles (minus top-level calls the parser rejects) to TSX that type-checks except for its undefined names', () => {
-    const src = readFileSync(join(here, '../../docs/language/syntax-tour.vi'), 'utf8')
-      .split(/\r?\n/)
-      .map((l) => (/^(wait_sec|go_to|go_back)\(/.test(l) ? '' : l))
-      .join('\n');
-    const r = compile(src);
-    expect(r.program).not.toBeNull();
-    const errors = r.diagnostics.filter((d) => d.severity === 'error');
-    expect(errors.every((d) => d.code === 'codegen/unknown-function' || d.code === 'codegen/unknown-container' || d.code === 'link/missing-file')).toBe(true);
-    const out = generate(r.program!).files['App.tsx']!;
+  it('compiles with no diagnostics to TSX that type-checks', () => {
+    const src = readFileSync(join(here, '../../docs/language/syntax-tour.vi'), 'utf8');
+    const r = compile(src, { fileName: 'src/main.vi' });
+    expect(r.diagnostics).toEqual([]);
+    const out = r.files['App.tsx']!;
     expect(syntaxErrors(out)).toEqual([]);
-    const tsErrors = typecheckApp(out).filter((e) => !/Cannot find name '(process|show_menu|add_item|toggle)'/.test(e));
-    expect(tsErrors).toEqual([]);
+    expect(typecheckApp(out)).toEqual([]);
   });
 });
 
-describe('automatic rows', () => {
-  const w = (name: string, width?: Parameters<typeof attr>[1], extra: Attribute[] = []) =>
-    container(name, [...(width ? [attr('width', width)] : []), ...extra]);
-  const parent = (children: string[], extra: Attribute[] = []) =>
-    container('main_screen', [...extra, attr('children', arr(...children.map((n) => v(n))))]);
-
-  it('groups consecutive literal widths while the sum is <= 100; others stay on their own line', () => {
-    const out = app(program({
-      containers: [
-        parent(['a', 'b', 'c', 'd', 'e', 'f', 'g']),
-        w('a', num(40)), w('b', num(60)), w('c', num(70)), w('d', num(50)),
-        w('e', v('max')), w('f', num(20), [attr('repeat_by', arr(num(2), num(2)))]), w('g', num(10)),
-      ],
-    }));
-    expect(out).toContain("import { vi, Box, Row, ViApp, type Ctx, type Ref } from './vi/runtime';");
-    expect(out).toContain(
-      '      <Row>\n        <A />\n        <B />\n      </Row>\n      <C />\n      <D />\n      <E />\n      <F />\n      <G />\n',
-    );
+describe('empty', () => {
+  it('is null as a value; == empty and != empty use vi.isEmpty', () => {
+    const out = fromSrc('selected = empty\ntasks = []\n\nmain home:\n  text: "none" if (tasks == empty) else "some"\n  visible: selected != empty\n');
+    expect(out).toContain('selected: null');
+    expect(out).toContain('vi.isEmpty(S.tasks)');
+    expect(out).toContain('!vi.isEmpty(S.selected)');
   });
 
-  it('no Row import when nothing is grouped; children_direction skips grouping', () => {
-    const plain = app(program({ containers: [parent(['a', 'b']), w('a', num(40)), w('b')] }));
-    expect(plain).toContain("import { vi, Box, ViApp, type Ctx, type Ref } from './vi/runtime';");
-    expect(plain).not.toContain('<Row>');
-    for (const dir of [v('row'), v('column'), str('row')]) {
-      const out = app(program({ containers: [parent(['a', 'b'], [attr('children_direction', dir)]), w('a', num(40)), w('b', num(40))] }));
-      expect(out).not.toContain('<Row>');
-    }
-    expect(diags(program({ containers: [container('main_screen', [attr('children_direction', v('row')), attr('icon_size', num(3))])] }))).toEqual([]);
+  it('works on either side and in functions', () => {
+    const out = fromSrc('name = ""\n\ncheck():\n  if empty == name:\n    return true\n  return false\n\nmain home:\n  on_tap: check()\n');
+    expect(out).toContain('if (vi.isEmpty(S.name)) {');
   });
+});
 
-  it('uses parameterised container widths and works inside children functions and for inline children', () => {
-    const cell = (name: string, width: number) => fn(name, ['t'], [attrStmt('width', num(width))]);
-    const items = fn('rowc', ['items'], [
-      assign('t', idx(v('items'), mem(v('repeat_by'), 'index'))),
-      attrStmt('repeat_by', arr(num(1), call('length', [v('items')]))),
-      attrStmt('children', arr(call('x', [v('t')]), call('y', [v('t')]))),
+describe('reserved built-in names', () => {
+  it('a function, variable, parameter, local or loop name can not be a built-in function name', () => {
+    const d = srcDiags('random = 1\n\nplay():\n  print(1)\n\nf(wait):\n  stop = 2\n  for range in [1]:\n    print(range)\n\nmain home:\n  on_tap: f(1)\n')
+      .filter((x) => x[0] === 'codegen/reserved-name');
+    expect(d.map((x) => [x[1], x[2]])).toEqual([
+      [1, "'random' is the name of a built-in function; give your variable another name"],
+      [3, "'play' is the name of a built-in function; give your function another name"],
+      [6, "'wait' is the name of a built-in function; give your value another name"],
+      [7, "'stop' is the name of a built-in function; give your variable another name"],
+      [8, "'range' is the name of a built-in function; give your loop name another name"],
     ]);
-    const out = app(program({
-      variables: [variable('list', arr())],
-      functions: [cell('x', 10), cell('y', 80), items],
-      containers: [container('main_screen', [attr('children', arr(call('rowc', [v('list')]), inline(container('p', [attr('width', num(50))])), inline(container('q', [attr('width', num(50))]))))])],
-    }));
-    expect(out).toContain('          <>\n            <Row>\n              <X t={t} />\n              <Y t={t} />\n            </Row>\n          </>');
-    expect(out).toContain('      <Rowc items={S.list} />\n      <Row>\n        <P />\n        <Q />\n      </Row>');
   });
 });
 
-describe('automatic rows: align_self', () => {
-  it('a child with its own align_self never joins a row and ends the current group', () => {
-    const out = app(program({
-      containers: [
-        container('main_screen', [attr('children', arr(v('a'), v('b'), v('c'), v('d')))]),
-        container('a', [attr('width', num(30))]),
-        container('b', [attr('width', num(15)), attr('align_self', arr(v('bottom'), v('right')))]),
-        container('c', [attr('width', num(20))]),
-        container('d', [attr('width', num(20))]),
-      ],
-    }));
-    expect(out).toContain('      <A />\n      <B />\n      <Row>\n        <C />\n        <D />\n      </Row>\n');
+describe('time units', () => {
+  it('compile to seconds: literals are folded, other values are multiplied', () => {
+    const out = fromSrc('delay = 2\nloop = 0\n\nstep():\n  print(1)\n\ngo():\n  wait(1 second)\n  wait(3 minutes)\n  wait(delay hours)\n  loop = every(0.03 seconds, step())\n\nmain home:\n  animate: 0.3 seconds\n  on_tap: go()\n');
+    expect(out).toContain('await vi.wait(1);');
+    expect(out).toContain('await vi.wait(180);');
+    expect(out).toContain('await vi.wait(S.delay * 3600);');
+    expect(out).toContain('vi.every(0.03, () => step())');
+    expect(out).toContain('animate: 0.3');
+  });
+
+  it('a plain number where a time goes is an error, with a quick fix', () => {
+    const src = 'go():\n  wait(3)\n\nmain home:\n  animate: 0.3 if true else 0 seconds\n  on_tap: go()\n';
+    expect(srcDiags(src)).toEqual([
+      ['codegen/missing-unit', 2, 'Add a unit to the time in wait(), e.g. 3 seconds'],
+      ['codegen/missing-unit', 5, 'Add a unit to the time in animate, e.g. 3 seconds'],
+    ]);
+  });
+
+  it('months and years only work with dates', () => {
+    expect(srcDiags('go():\n  wait(1 month)\n\nmain home:\n  on_tap: go()\n').map((d) => d[0])).toEqual(['codegen/unsupported']);
   });
 });

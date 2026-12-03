@@ -35,7 +35,7 @@ export const TOOLS: ToolSpec[] = [
   fn('find_container', 'Show the full code of a container or function by name, and where it is.', { name: str('Container or function name') }, ['name']),
   fn('read_file', 'Read part of a project file with line numbers (at most 200 lines per call).', { path: str('Path relative to the project, e.g. main.vi'), start_line: int('First line (1-based)'), end_line: int('Last line') }, ['path']),
   fn('list_files', 'List project files (optionally only under a folder).', { folder: str('Folder, e.g. screens; empty for all') }),
-  fn('read_docs', 'Look up the Vi language docs: a topic (e.g. "repeat_by", "events", "imports") or an attribute name.', { topic: str('Topic or attribute name') }, ['topic']),
+  fn('read_docs', 'Look up the Vi language docs: a topic (e.g. "repeat", "events", "arrange") or an attribute name.', { topic: str('Topic or attribute name') }, ['topic']),
   fn('get_problems', 'Current compile errors and warnings in the project.', {}),
   fn('get_logs', 'Recent preview / compiler log lines, optionally only lines containing a word.', { filter: str('Only lines containing this'), lines: int('How many (max 80)') }),
   fn('edit_file', 'Propose replacing exact text in a file. old_text must match the file exactly (copy it from read_file without line numbers) and be unique. The person approves it first.', { path: str('File'), old_text: str('Exact text to replace'), new_text: str('Replacement') }, ['path', 'old_text', 'new_text']),
@@ -120,7 +120,7 @@ function problems(): string {
 function compileCheck(path: string, text: string): string {
   if (!path.endsWith('.vi')) return '';
   try {
-    const r = compile(text, { fileName: path, files: (p: string) => (p === path ? text : (editor.textOf(p) ?? viService.files.get(p) ?? null)) });
+    const r = compile(text, { fileName: path, files: (p: string) => (p === path ? text : (editor.textOf(p) ?? viService.files.get(p) ?? null)), listFiles: () => [...viService.files.keys()] });
     const errs = r.diagnostics.filter((d) => d.severity === 'error' && (!d.file || d.file === path));
     return errs.length ? `\nIt now has ${errs.length} error(s) — fix them:\n${errs.slice(0, 12).map((d) => `${path}:${d.line}:${d.col} ${d.message}`).join('\n')}` : '\nIt compiles with no errors.';
   } catch (e) {

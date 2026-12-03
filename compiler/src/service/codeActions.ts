@@ -4,7 +4,6 @@ import type { Diagnostic } from '../diagnostics';
 import { ATTRIBUTES, BUILTINS, EVENT_NAMES } from '../vocab';
 import { nestEdits, nestPlan } from './nest';
 import { splitActions } from './split';
-import { normalizeImportPath } from '../link';
 import type { CodeAction, TextEdit, ViDocument } from './index';
 import { stateOf, symbolsOf, type DocState } from './document';
 import { logicalEnd } from './scan';
@@ -68,7 +67,7 @@ function containerFix(st: DocState, t: SymbolTable, d: Diagnostic, out: CodeActi
     title: `Create container '${name}'`,
     fixes: [d.code!],
     isPreferred: out.length === 0,
-    edits: [afterTopLevelBlock(st, d.line, `${name}:\n  width: max\n  height: 10`)],
+    edits: [afterTopLevelBlock(st, d.line, `${name}:\n  size: max, auto`)],
   });
 }
 
@@ -122,35 +121,6 @@ function attributeFix(d: Diagnostic, out: CodeAction[]): void {
   });
 }
 
-/** 'helper' is in widgets.vi but not imported → add it to that file's import line (or a new one). */
-function importFix(st: DocState, d: Diagnostic, out: CodeAction[]): void {
-  const m = /^'([^']+)' is in (\S+) but/.exec(d.message);
-  if (!m) return;
-  const [, name, path] = m;
-  const IMPORT = /^from[ \t]+(.+?)[ \t]+import[ \t]+(.+?)[ \t]*(<#.*)?$/;
-  let lastImport = 0;
-  for (let i = 0; i < st.lines.length; i++) {
-    const text = st.lines[i];
-    if (/^(from|import)\b/.test(text)) lastImport = i + 1;
-    const im = IMPORT.exec(text);
-    if (!im || normalizeImportPath(im[1]) !== path || im[2].trim() === '*') continue;
-    const end = text.indexOf(im[2]) + im[2].length;
-    out.push({
-      title: `Add '${name}' to the import from ${path}`,
-      fixes: [d.code!],
-      isPreferred: true,
-      edits: [{ range: loc(i + 1, end + 1, i + 1, end + 1), newText: `, ${name}` }],
-    });
-    return;
-  }
-  out.push({
-    title: `Import '${name}' from ${path}`,
-    fixes: [d.code!],
-    isPreferred: true,
-    edits: [{ range: loc(lastImport + 1, 1, lastImport + 1, 1), newText: `from ${path} import ${name}${st.eol}` }],
-  });
-}
-
 function mainFix(st: DocState, t: SymbolTable, d: Diagnostic, out: CodeAction[]): void {
   if (!/Nothing to run|No main container/.test(d.message)) return;
   const first = [...t.containers.values()].find((c) => c.kind === 'container' && !c.parent);
@@ -174,7 +144,7 @@ function mainFix(st: DocState, t: SymbolTable, d: Diagnostic, out: CodeAction[])
     });
   }
   const eol = st.eol;
-  const block = ['main main_screen:', `  children: [${first ? first.name : ''}]`].join(eol);
+  const block = (first ? ['main home:', '  children:', `    ${first.name}`] : ['main home:', '  text: "Hello"']).join(eol);
   if (first) {
     const line = first.decl.line;
     out.push({ title: 'Add main container', fixes: [d.code!], edits: [{ range: loc(line, 1, line, 1), newText: block + eol + eol }] });
@@ -226,8 +196,13 @@ export function codeActions(doc: ViDocument, range: Loc, diagnostics: Diagnostic
       case 'codegen/missing-main':
         mainFix(st, t, d, acts);
         break;
-      case 'link/not-imported':
-        importFix(st, d, acts);
+      case 'codegen/missing-unit': {
+        const end = d.endLine === d.line && d.endCol ? d.endCol : d.col;
+        acts.push({ title: "Add 'seconds'", fixes: [d.code!], isPreferred: true, edits: [{ range: loc(d.line, end, d.line, end), newText: ' seconds' }] });
+        break;
+      }
+      case 'link/local-import':
+        acts.push({ title: 'Remove this import line', fixes: [d.code!], isPreferred: true, edits: [deleteLines(st, d.line, d.line)] });
         break;
       case 'codegen/duplicate-attribute':
         duplicateFix(st, d, acts);

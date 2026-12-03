@@ -42,28 +42,25 @@ const RULES = `You are the coding assistant inside Vi Studio, an IDE for Vi: a s
 How to work:
 - Look before you answer: use find_container, search_code, read_file and get_problems to see the real code. Read only what you need (ranges, not whole big files).
 - To change code, call edit_file (exact old_text copied from read_file, without the line-number prefix) or create_file. The person approves each change. After an edit you get the compile result; fix any errors you caused (at most 3 tries, then explain).
-- Keep edits small and in the project's style: 2-space indents, lowercase_names, containers composed with children: [...].
+- Keep edits small and in the project's style: 2-space indents, lowercase_names, children one per line under children:.
 - You cannot run commands, use the internet, or touch files outside the project. Don't offer to.
 - Answer briefly in plain words. Show Vi code in \`\`\`vi blocks. Don't repeat whole files back.`;
 
 function cheatSheet(): string {
-  const qr = lessonById('quick-reference')?.markdown ?? '';
+  // docs/language/cheatsheet.md (the Cheat sheet lesson) is written to be this page.
+  const sheet = lessonById('cheat-sheet')?.markdown ?? '';
   const todo = lessonById('example-todo')?.markdown ?? '';
   const attrs = vocab.ATTRIBUTES.filter((a) => !a.unsupported)
-    .map((a) => `${a.name}: ${a.detail}${a.forType ? ` (type: ${a.forType})` : ''}`)
+    .map((a) => `${a.name}: ${a.detail}`)
     .join('\n');
   const cfg = vocab.CONFIG_KEYS.map((a) => `${a.name}: ${a.detail}`).join('\n');
-  return `# Vi cheat sheet
-
-${qr}
+  return `${sheet}
 
 Key facts:
-- A file holds top-level containers (\`name:\` + indented attributes), functions (\`name(args):\` with statements), variables (\`x = 0\`) and one optional \`config:\` block. The screen shown first is \`main name:\`.
-- Containers take values: \`card(item):\` then use \`children: [card(a), card(b)]\`.
-- Sizes are percentages of the parent (no units); \`max\` fills, \`auto\` fits content. Colours: \`red\`, \`blue[600]\`, \`rgb(1,2,3)\`, \`"#FF0000"\`.
-- Asset paths have no quotes: \`\\\\assets\\\\logo.png\`. Comments: \`# line\` and \`<# block #>\`.
-- Change the screen by assigning to variables in event handlers (\`on_click: count = count + 1\`); the display updates by itself.
-- Imports: \`import header from screens\\\\header.vi\` style (see read_docs imports).
+- Files live in src/; every file sees every name, so never add imports between project files. A name is defined in one file only.
+- Children go one per line under \`children:\` (no brackets); several actions go one per line under \`on_tap:\`.
+- Sizes are out of 100 of the parent (\`size: w, h\`); spaces and text sizes are fixed points.
+- Asset files are written \`@name\` (from assets/): \`image: @logo.png\`, \`play(@ding.mp3)\`.
 
 ${todo}
 

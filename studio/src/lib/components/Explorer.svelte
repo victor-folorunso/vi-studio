@@ -95,7 +95,7 @@
         <div class="empty-project">
           <i class="ti ti-sparkles big"></i>
           <b>No Vi app here yet</b>
-          <p>Make this folder a Vi project: main.vi for your app, config.vi for its name and icon.</p>
+          <p>Make this folder a Vi project: src/main.vi for your app, src/config.vi for its name and icon.</p>
           <button class="btn primary" disabled={initBusy} onclick={() => initWith('blank')}><i class="ti ti-file-plus"></i>Create blank project</button>
           <button class="link" aria-expanded={showTemplates} onclick={() => (showTemplates = !showTemplates)}>
             or start from a template…<i class="ti {showTemplates ? 'ti-chevron-up' : 'ti-chevron-down'}"></i>

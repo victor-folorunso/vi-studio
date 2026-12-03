@@ -1,0 +1,40 @@
+<# Your app starts here. Its settings live in src/config.vi. #>
+
+main home:
+  color: rgb(247, 246, 252)
+  arrange: center
+  children:
+    welcome_card
+
+  welcome_card:
+    size: 86, auto
+    color: white
+    shape: rounded
+    space_inside: top bottom 32, left right 24
+    space_between: 12
+    arrange: center
+    children:
+      badge
+      title
+      subtitle
+
+    badge:
+      size: 18
+      shape: circle
+      color: rgb(237, 233, 255)
+      arrange: center
+      children:
+        badge_icon
+
+      badge_icon:
+        icon: "star"
+        text_style: 30, rgb(109, 74, 255)
+
+    title:
+      text: "Hello, Vi!"
+      text_style: 28, bold, rgb(28, 25, 46)
+
+    subtitle:
+      text: "Edit src/main.vi and watch this screen change."
+      text_style: 16, rgb(110, 106, 130)
+      arrange: center

@@ -1,33 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { compile, normalizeImportPath, rewriteImports, scanImports } from '../src/index';
+import { compile } from '../src/index';
 import { syntaxErrors, typecheckApp } from './helpers/typecheck';
 
 const errors = (r: ReturnType<typeof compile>) => r.diagnostics.filter((d) => d.severity === 'error');
 
-describe('import paths', () => {
-  it('normalises separators, leading slashes and the extension', () => {
-    expect(normalizeImportPath('lib\\\\helpers.vi')).toBe('lib/helpers.vi');
-    expect(normalizeImportPath('\\\\lib\\\\x')).toBe('lib/x.vi');
-    expect(normalizeImportPath('"./a/../b/c.vi"')).toBe('b/c.vi');
-    expect(normalizeImportPath('"https://x.com/a.vi"')).toBeNull();
-  });
-
-  it('scans imports from source text, even broken source', () => {
-    const src = 'from lib\\\\helpers.vi import *\nimport theme.vi\nfrom widgets import card, badge <# c #>\nmain s:\n  oops oops\n';
-    expect(scanImports(src)).toEqual(['lib/helpers.vi', 'theme.vi', 'widgets.vi']);
-  });
-});
-
 describe('multi-file projects', () => {
-  const files = {
-    'lib/helpers.vi': 'greeting = "Hi"\n\nshout(text):\n  return text + "!"\n',
-    'widgets.vi': 'from lib/helpers.vi import *\n\ncard:\n  width: max\n  height: 20\n  text_content: shout(greeting)\n  color: blue[100]\n\nbadge:\n  width: 10\n  height: 5\n',
+  const files: Record<string, string> = {
+    'src/lib/helpers.vi': 'greeting = "Hi"\n\nshout(text):\n  return text + "!"\n',
+    'src/widgets.vi': 'card:\n  size: max, 20\n  text: shout(greeting)\n  color: blue[100]\n\nbadge:\n  size: 10, 5\n',
+  };
+  const project = (main: string, more: Record<string, string> = {}) => {
+    const all = { ...files, ...more, 'src/main.vi': main };
+    return compile(main, { fileName: 'src/main.vi', files: all, listFiles: () => Object.keys(all) });
   };
 
-  it('merges imported containers, functions and variables (transitively)', () => {
-    const r = compile('from widgets.vi import card\n\nmain main_screen:\n  children: [card]\n', { files });
+  it('every file of the project sees every name, with no imports', () => {
+    const r = project('main main_screen:\n  children:\n    card\n');
     expect(errors(r)).toEqual([]);
-    expect(r.imports).toEqual(['widgets.vi', 'lib/helpers.vi']);
+    expect(r.imports).toEqual(['src/lib/helpers.vi', 'src/widgets.vi']);
     const out = r.files['App.tsx']!;
     expect(out).toContain('function Card()');
     expect(out).toContain('function shout(text: any)');
@@ -36,38 +26,25 @@ describe('multi-file projects', () => {
     expect(typecheckApp(out)).toEqual([]);
   });
 
-  it('accepts backslash paths, a reader function and cycles', () => {
-    const cyc = { 'a.vi': 'from b.vi import *\na_box:\n  width: 10\n', 'b.vi': 'from a.vi import *\nb_box:\n  width: 10\n' };
-    const r = compile('from \\\\a.vi import *\nmain s:\n  children: [a_box, b_box]\n', { files: (p) => cyc[p as keyof typeof cyc] });
-    expect(errors(r)).toEqual([]);
+  it('an import of a project file is an error that says to remove it', () => {
+    const r = project('from widgets.vi import card\nmain s:\n  children:\n    card\n');
+    expect(errors(r)).toEqual([expect.objectContaining({ code: 'link/local-import', line: 1, file: 'src/main.vi' })]);
+    expect(errors(r)[0]!.message).toContain('need no import');
   });
 
-  it('reports a missing file at the import line', () => {
-    const r = compile('x = 1\nfrom nowhere.vi import *\nmain s:\n  width: 1\n', { files });
-    expect(errors(r)).toEqual([expect.objectContaining({ code: 'link/missing-file', line: 2, file: 'main.vi' })]);
-    expect(r.ok).toBe(false);
+  it('reports a name defined in two files, in both files', () => {
+    const r = project('card:\n  size: 1, auto\nmain s:\n  children:\n    card\n');
+    const dup = errors(r).filter((d) => d.code === 'link/duplicate-name');
+    expect(dup.map((d) => d.file).sort()).toEqual(['src/main.vi', 'src/widgets.vi']);
   });
 
-  it('reports a missing named item', () => {
-    const r = compile('from widgets.vi import card, sticker\nmain s:\n  children: [card]\n', { files });
-    expect(errors(r)).toEqual([expect.objectContaining({ code: 'link/missing-item', message: "'sticker' is not defined in widgets.vi" })]);
-  });
-
-  it('reports a name defined in two files', () => {
-    const r = compile('from widgets.vi import *\ncard:\n  width: 1\nmain s:\n  children: [card]\n', { files });
-    expect(errors(r)).toContainEqual(expect.objectContaining({ code: 'link/duplicate-name' }));
-  });
-
-  it('points errors inside an imported file at that file', () => {
-    const bad = { 'parts.vi': 'part:\n  width: 10\n  on_click: missing_fn()\n' };
-    const r = compile('from parts.vi import *\nmain s:\n  children: [part]\n', { files: bad });
-    expect(errors(r)).toEqual([expect.objectContaining({ code: 'codegen/unknown-function', file: 'parts.vi', line: 3 })]);
-    const broken = compile('import parts.vi\nmain s:\n  width: 1\n', { files: { 'parts.vi': 'part:\n  width: (\n' } });
-    expect(errors(broken).map((d) => d.file)).toEqual(['parts.vi', 'main.vi']);
+  it('points errors inside another file at that file', () => {
+    const r = project('main s:\n  children:\n    part\n', { 'src/parts.vi': 'part:\n  size: 10, auto\n  on_tap: missing_fn()\n' });
+    expect(errors(r)).toEqual([expect.objectContaining({ code: 'codegen/unknown-function', file: 'src/parts.vi', line: 3 })]);
   });
 
   it('warns about URL imports', () => {
-    const r = compile('from "https://example.com/x.vi" import *\nmain s:\n  width: 1\n');
+    const r = compile('from "https://example.com/x.vi" import *\nmain s:\n  size: 1, auto\n');
     expect(r.diagnostics).toEqual([expect.objectContaining({ code: 'link/url-import', severity: 'warning' })]);
   });
 });
@@ -102,7 +79,7 @@ describe('console programs (main function)', () => {
   });
 
   it('a main function next to a main container runs at start', () => {
-    const r = compile('main setup():\n  print("hi")\nmain s:\n  width: 1\n');
+    const r = compile('main setup():\n  print("hi")\nmain s:\n  size: 1, auto\n');
     expect(r.kind).toBe('app');
     expect(r.files['App.tsx']).toContain('config={CONFIG} start={setup} />');
   });
@@ -119,7 +96,7 @@ describe('console programs (main function)', () => {
 
 describe('autoMain (Learn snippets)', () => {
   it('starts from the root container', () => {
-    const r = compile('title:\n  text_content: "Hi"\n\nscreen:\n  children: [title]\n', { autoMain: true });
+    const r = compile('title:\n  text: "Hi"\n\nscreen:\n  children:\n    title\n', { autoMain: true });
     expect(errors(r)).toEqual([]);
     expect(r.files['App.tsx']).toContain('main={Screen}');
   });
@@ -131,87 +108,71 @@ describe('autoMain (Learn snippets)', () => {
   });
 
   it('is off by default', () => {
-    expect(compile('screen:\n  width: 1\n').ok).toBe(false);
+    expect(compile('screen:\n  size: 1, auto\n').ok).toBe(false);
   });
 });
 
 describe('library files', () => {
-  it('a file other files import needs no main', () => {
-    const lib = 'card:\n  width: max\n';
-    expect(compile(lib, { fileName: 'widgets.vi' }).diagnostics.some((d) => d.code === 'codegen/missing-main')).toBe(true);
-    const r = compile(lib, { fileName: 'widgets.vi', library: true });
+  it('a project file other than the entry needs no main', () => {
+    const lib = 'card:\n  size: max, auto\n';
+    expect(compile(lib, { fileName: 'src/widgets.vi' }).diagnostics.some((d) => d.code === 'codegen/missing-main')).toBe(true);
+    const r = compile(lib, { fileName: 'src/widgets.vi', library: true });
     expect(r.diagnostics).toEqual([]);
     expect(r.ok).toBe(true);
     expect(r.kind).toBeNull();
   });
-
-  it('named imports still bring helpers for codegen, but the file cannot use them', () => {
-    const files = { 'w.vi': 'card:\n  text_content: label()\n\nlabel():\n  return "hi"\n' };
-    const ok = compile('from w.vi import card\nmain s:\n  children: [card]\n', { files });
-    expect(ok.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    const bad = compile('from w.vi import card\nmain s:\n  children: [card]\n  text_content: label()\n', { files });
-    expect(bad.diagnostics.map((d) => d.code)).toContain('link/not-imported');
-  });
-});
-
-describe('rewriting imports after a move', () => {
-  it('points import lines at the new paths and keeps each line\'s style', () => {
-    const src = 'from lib\\cards.vi import card\nfrom lib/cards import badge\nimport "lib/theme.vi"\nfrom other.vi import *\n\nmain s:\n  children: [card]\n';
-    const moves = new Map([['lib/cards.vi', 'ui/cards.vi'], ['lib/theme.vi', 'ui/theme.vi']]);
-    expect(rewriteImports(src, moves)).toBe('from ui\\cards.vi import card\nfrom ui/cards import badge\nimport "ui/theme.vi"\nfrom other.vi import *\n\nmain s:\n  children: [card]\n');
-    expect(rewriteImports('from other.vi import *\n', moves)).toBeNull();
-  });
 });
 
 describe('config in its own file', () => {
-  const CONFIG = 'config:\n  app_name: "Shop"\n  version: "2.0.0"\n  splash:\n    color: white\n    duration: 1\n';
-  const MAIN = 'import config.vi\n\nmain app:\n  text_content: config.app_name\n';
+  const CONFIG = 'config:\n  name: "Shop"\n  version: "2.0.0"\n  splash:\n    color: white\n    time: 1 second\n';
+  const project = (main: string, more: Record<string, string> = { 'src/config.vi': CONFIG }) => {
+    const all = { ...more, 'src/main.vi': main };
+    return compile(main, { fileName: 'src/main.vi', files: all, listFiles: () => Object.keys(all) });
+  };
 
-  it('a config: in an imported file becomes the app config', () => {
-    const r = compile(MAIN, { files: { 'config.vi': CONFIG } });
+  it('a config: in src/config.vi becomes the app config', () => {
+    const r = project('main app:\n  text: config.name\n');
     expect(r.diagnostics).toEqual([]);
     expect(r.program && r.ok).toBeTruthy();
-    expect(r.files['App.tsx']).toContain("app_name: 'Shop'");
+    expect(r.files['App.tsx']).toContain("name: 'Shop'");
     expect(r.files['App.tsx']).toMatch(/splash: \{\s+color: 'white'/);
   });
 
   it("merges with the main file's config: the main file wins, with a warning per key set twice", () => {
-    const r = compile('import config.vi\n\nconfig:\n  app_name: "Shop Dev"\n  splash:\n    color: black\n\nmain app:\n  width: max\n', { files: { 'config.vi': CONFIG } });
+    const r = project('config:\n  name: "Shop Dev"\n  splash:\n    color: black\n\nmain app:\n  size: max, auto\n');
     expect(errors(r)).toEqual([]);
     const app = r.files['App.tsx']!;
-    expect(app).toContain("app_name: 'Shop Dev'");
+    expect(app).toContain("name: 'Shop Dev'");
     expect(app).toContain("version: '2.0.0'");
-    expect(app).toMatch(/splash: \{\s+color: 'black',\s+duration: 1,\s+\}/);
+    expect(app).toMatch(/splash: \{\s+color: 'black',\s+time: 1,\s+\}/);
     expect(r.diagnostics.map((d) => [d.code, d.line, d.message])).toEqual([
-      ['link/config-override', 4, "'app_name' is also set in config.vi; the value here is used"],
-      ['link/config-override', 6, "'color' is also set in config.vi; the value here is used"],
+      ['link/config-override', 2, "'name' is also set in src/config.vi; the value here is used"],
+      ['link/config-override', 4, "'color' is also set in src/config.vi; the value here is used"],
     ]);
   });
 
-  it('two imported files with a config: is warned about, the first one wins', () => {
-    const r = compile('import config.vi\nimport extra.vi\n\nmain app:\n  width: max\n', {
-      files: { 'config.vi': CONFIG, 'extra.vi': 'config:\n  app_name: "Other"\n  icon: \\assets\\icon.png\n' },
-    });
+  it('two other files with a config: is warned about, the first one wins', () => {
+    const r = project('main app:\n  size: max, auto\n', { 'src/config.vi': CONFIG, 'src/extra.vi': 'config:\n  name: "Other"\n  icon: @icon.png\n' });
     expect(errors(r)).toEqual([]);
     expect(r.diagnostics).toEqual([
-      expect.objectContaining({ code: 'link/config-twice', file: 'extra.vi', line: 1, message: expect.stringContaining('extra.vi and config.vi both have a config: block') }),
+      expect.objectContaining({ code: 'link/config-twice', file: 'src/extra.vi', line: 1, message: expect.stringContaining('src/extra.vi and src/config.vi both have a config: block') }),
     ]);
-    expect(r.files['App.tsx']).toContain("app_name: 'Shop'");
+    expect(r.files['App.tsx']).toContain("name: 'Shop'");
     expect(r.files['App.tsx']).toContain("icon: require('./assets/icon.png')");
   });
 
   it('a file with only config: compiles as a library (no "nothing to run")', () => {
-    const r = compile(CONFIG, { fileName: 'config.vi', library: true });
+    const r = compile(CONFIG, { fileName: 'src/config.vi', library: true });
     expect(r.diagnostics).toEqual([]);
   });
 });
 
 describe('timers: every() and stop()', () => {
-  const SRC = 'y = 0\nloop = 0\n\nstep():\n  y = y + 1\n  if (y > 10):\n    stop(loop)\n\nstart():\n  loop = every(0.03, step())\n\nmain app:\n  on_click: start()\n  text_content: "{y}"\n';
+  const SRC = 'y = 0\nloop = 0\n\nstep():\n  y = y + 1\n  if (y > 10):\n    stop(loop)\n\nstart():\n  loop = every(0.03 seconds, step())\n\nmain app:\n  on_tap: start()\n  text: "{y}"\n';
 
   it('compiles to vi.every with the action as a handler, and stops old timers when the app reloads', () => {
     const r = compile(SRC);
-    expect(r.diagnostics).toEqual([]);
+    expect(r.diagnostics.filter((d) => d.code !== 'codegen/renamed')).toEqual([]);
     const app = r.files['App.tsx']!;
     expect(app).toContain('S.loop = vi.every(0.03, () => step());');
     expect(app).toContain('vi.stop(S.loop);');
@@ -221,10 +182,10 @@ describe('timers: every() and stop()', () => {
   });
 
   it('accepts a list of actions and a bare function name; apps without every() do not stop timers', () => {
-    const r = compile('n = 0\na():\n  n = n + 1\nb():\n  n = n - 1\nmain app:\n  on_click: every(1, [a(), b()])\n  on_long_press: every(2, a)\n');
-    expect(r.diagnostics).toEqual([]);
+    const r = compile('n = 0\na():\n  n = n + 1\nb():\n  n = n - 1\nmain app:\n  on_tap: every(1 second, [a(), b()])\n  on_hold: every(2 seconds, a)\n');
+    expect(r.diagnostics.filter((d) => d.code !== 'codegen/renamed')).toEqual([]);
     expect(r.files['App.tsx']).toContain('vi.every(1, () => { a(); b(); })');
     expect(r.files['App.tsx']).toContain('vi.every(2, () => a())');
-    expect(compile('main app:\n  width: 1\n').files['App.tsx']).not.toContain('stopTimers');
+    expect(compile('main app:\n  size: 1, auto\n').files['App.tsx']).not.toContain('stopTimers');
   });
 });

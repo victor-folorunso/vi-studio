@@ -1,7 +1,7 @@
-/** Attribute lists → object entries (`width: 30`, `on_click: () => f()`), with checks. */
+/** Attribute lists → object entries (`size: 30`, `on_tap: () => f()`), with checks. */
 import type { Attribute, Expr } from '../ast';
 import { report, type ExprCtx, type Gen } from './context';
-import { expr, gen, genHandler, P, quotedPath, wrap } from './expressions';
+import { expr, gen, genHandler, needsUnit, P, quotedPath, wrap } from './expressions';
 import { EVENTS, KEYWORD_ATTRS, PATH_ATTRS, KNOWN_ATTRS, UNSUPPORTED_ATTRS, jsString, objKey } from './names';
 
 export interface AttrOptions {
@@ -39,9 +39,6 @@ function warnUnsupported(g: Gen, a: Attribute): void {
   if (a.name === 'shape' && v.kind === 'var' && v.name === 'cube') {
     report(g, 'warning', 'codegen/unsupported', "'shape: cube' (3D) is not supported yet; drawn as a square", v.loc);
   }
-  if ((a.name === 'position' || a.name === 'repeat_by') && v.kind === 'array' && v.elements.length === 3) {
-    report(g, 'warning', 'codegen/unsupported', `3D '${a.name}' is not supported yet; Z is ignored`, v.loc);
-  }
 }
 
 /** Object entries for a container's (or modify block's) attributes, in source order. */
@@ -56,8 +53,9 @@ export function attrEntries(g: Gen, attrs: Attribute[], c: ExprCtx, opts: AttrOp
       }
       continue;
     }
-    if (name === 'event_listeners') {
-      out.push(...eventListeners(g, a, c));
+    if (!KNOWN_ATTRS.has(name)) {
+      // an unknown name used in this container's own values is a local binding (see containers.ts)
+      report(g, 'warning', 'codegen/unknown-attribute', `Unknown attribute '${a.written ?? name}'`, a.nameLoc);
       continue;
     }
     if (name.startsWith('on_')) {
@@ -65,17 +63,11 @@ export function attrEntries(g: Gen, attrs: Attribute[], c: ExprCtx, opts: AttrOp
       if (h) out.push(h);
       continue;
     }
-    if (!KNOWN_ATTRS.has(name)) {
-      report(g, 'warning', 'codegen/unknown-attribute', `Unknown attribute '${name}'`, a.nameLoc);
-    }
     if (UNSUPPORTED_ATTRS.has(name)) {
       report(g, 'warning', 'codegen/unsupported', `'${name}' is not supported yet`, a.nameLoc);
     }
     warnUnsupported(g, a);
-    if (name === 'id' && a.value.kind === 'var' && !c.scope?.lookup(a.value.name)) {
-      out.push(`id: ${jsString(a.value.name)}`);
-      continue;
-    }
+    if (name === 'animate') needsUnit(g, a.value, 'animate');
     const asset = PATH_ATTRS.has(name) ? quotedPath(g, a.value) : null;
     if (asset) {
       out.push(`${objKey(name)}: ${asset}`);
@@ -98,11 +90,21 @@ export function valueEntry(g: Gen, key: string, value: Expr, c: ExprCtx): string
 
 function handlerEntry(g: Gen, name: string, a: { value: Attribute['value']; nameLoc: Attribute['loc'] }, c: ExprCtx): string | null {
   if (name === 'on_collide') return collideEntry(g, a.value, c);
+  if (name === 'on_key') {
+    // on_key: one key per line → { space: () => …, p: () => … }
+    const v = a.value;
+    const keys = v.kind === 'array' ? v.elements : [];
+    const entries = keys.flatMap((el) => (el.kind === 'kvpair' && typeof el.key === 'string' ? [`${objKey(el.key)}: ${genHandler(g, el.value, c)}`] : []));
+    return `on_key: { ${entries.join(', ')} }`;
+  }
   if (UNSUPPORTED_ATTRS.has(name)) {
     report(g, 'warning', 'codegen/unsupported', `'${name}' is not supported yet`, a.nameLoc);
     return null;
   }
-  if (!EVENTS.has(name)) report(g, 'warning', 'codegen/unknown-attribute', `Unknown event '${name}'`, a.nameLoc);
+  if (!EVENTS.has(name)) {
+    report(g, 'warning', 'codegen/unknown-attribute', `Unknown event '${name}'`, a.nameLoc);
+    return null;
+  }
   return `${objKey(name)}: ${genHandler(g, a.value, c)}`;
 }
 
@@ -110,7 +112,7 @@ function handlerEntry(g: Gen, name: string, a: { value: Attribute['value']; name
 function collideSide(g: Gen, e: Expr, c: ExprCtx): string {
   if (e.kind === 'var' && !c.scope?.lookup(e.name)) {
     if (!g.a.globals.has(e.name) && !g.a.nestedByName.has(e.name)) {
-      report(g, 'warning', 'codegen/unknown-container', `on_collide: no container named '${e.name}'`, e.loc);
+      report(g, 'warning', 'codegen/unknown-container', `on_hit: no container named '${e.name}'`, e.loc);
     }
     return jsString(e.name);
   }
@@ -128,7 +130,7 @@ function collideSide(g: Gen, e: Expr, c: ExprCtx): string {
 }
 
 /**
- * `on_collide: [[a, b]: action, …]` → `on_collide: [{ a: 'a', b: 'b', run: () => … }, …]`.
+ * `on_hit:` (parsed into `on_collide: [[a, b]: action, …]`) → `on_collide: [{ a: 'a', b: 'b', run: () => … }, …]`.
  * The runtime runs the action when a container named a starts to overlap one named b.
  */
 function collideEntry(g: Gen, value: Expr, c: ExprCtx): string | null {
@@ -137,26 +139,10 @@ function collideEntry(g: Gen, value: Expr, c: ExprCtx): string | null {
   for (const el of items) {
     const pair = el.kind === 'kvpair' && typeof el.key !== 'string' && el.key.kind === 'array' ? el.key.elements : null;
     if (el.kind !== 'kvpair' || !pair || pair.length !== 2) {
-      report(g, 'warning', 'codegen/bad-collide', "Expected '[a, b]: action' in on_collide, e.g. on_collide: [[ball, wall]: bounce()]", el.loc);
+      report(g, 'warning', 'codegen/bad-collide', "Expected 'a, b: action' under on_hit, e.g. ball, wall: bounce()", el.loc);
       continue;
     }
     rules.push(`{ a: ${collideSide(g, pair[0], c)}, b: ${collideSide(g, pair[1], c)}, run: ${genHandler(g, el.value, c)} }`);
   }
   return rules.length ? `on_collide: [${rules.join(', ')}]` : null;
-}
-
-/** `event_listeners: [on_click: f(), …]` is flattened into individual `on_*` entries. */
-function eventListeners(g: Gen, a: Attribute, c: ExprCtx): string[] {
-  const v = a.value;
-  const items = v.kind === 'array' ? v.elements : [v];
-  const out: string[] = [];
-  for (const el of items) {
-    if (el.kind !== 'kvpair' || typeof el.key !== 'string') {
-      report(g, 'warning', 'codegen/bad-event-listener', "Expected 'on_event: action' in event_listeners", el.loc);
-      continue;
-    }
-    const h = handlerEntry(g, el.key, { value: el.value, nameLoc: el.loc }, c);
-    if (h) out.push(h);
-  }
-  return out;
 }

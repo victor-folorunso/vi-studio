@@ -27,9 +27,9 @@ export interface DocState {
   blanked: Set<number>;
   eol: string;
   symbolsCache: SymbolTable | null;
-  /** Definitions from imported files (null when nothing is imported). */
+  /** Definitions from the project's other files (null for a file on its own). */
   external: Program | null;
-  /** Lines of imported files, for showing their source in hovers. */
+  /** Lines of the other files, for showing their source in hovers. */
   externalLines?: Map<string, string[]>;
   /** The options the document was built with (file name, project files). */
   opts?: DocumentOptions;
@@ -38,22 +38,26 @@ export interface DocState {
 export interface DocumentOptions {
   /** This file's path relative to the project root. Default 'main.vi'. */
   fileName?: string;
-  /** The project's other .vi files, for imports. */
+  /** The project's other .vi files, so their names resolve here. */
   files?: ProjectFiles;
-  /** Every .vi file in the project (project-relative), for completing import paths. */
+  /**
+   * Every .vi file in the project (project-relative). When given, every file sees every
+   * other file's names (no imports needed), and import paths complete from it.
+   */
   listFiles?: () => string[];
-  /** A file other files import, not the one that runs: no "Nothing to run" error. */
+  /** Every file in the project's assets folder (project-relative, like 'assets/cat.png'), for completing asset paths. */
+  listAssets?: () => string[];
+  /** A file that is not the one that runs: no "Nothing to run" error. */
   library?: boolean;
 }
 
-/** Imported definitions only (what link() added), with the text of their files. */
+/** The project's other files' definitions (what link() added), with the text of their files. */
 function linkExternal(program: Program, opts: DocumentOptions): { linked: Program; external: Program | null; lines: Map<string, string[]>; diagnostics: Diagnostic[] } {
-  if (!program.imports.length || !opts.files) return { linked: program, external: null, lines: new Map(), diagnostics: [] };
+  if (!opts.listFiles || !opts.files) return { linked: program, external: null, lines: new Map(), diagnostics: [] };
   const fileName = opts.fileName ?? 'main.vi';
-  const r = link(program, fileName, opts.files);
+  const r = link(program, fileName, opts.files, opts.listFiles?.());
   const own = new Set([...program.variables, ...program.functions, ...program.containers]);
-  // Only what this file imports: `from x import card` brings card, not x's helpers.
-  const shown = (x: { name: string }) => !own.has(x as never) && !r.hidden.has(x.name);
+  const shown = (x: { name: string }) => !own.has(x as never);
   const external: Program = {
     imports: [], main: null, config: null,
     variables: r.program.variables.filter(shown),

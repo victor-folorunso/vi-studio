@@ -19,22 +19,21 @@ describe('hover', () => {
     'count = 0',
     'main box:',
     '  color: blue[600]',
-    '  width: max',
-    '  repeat_by: 2, 2',
-    '  on_click: increment(1)',
-    '  text_content: "{count}"',
+    '  size: max, auto',
+    '  repeat: 2, 2',
+    '  on_tap: increment(1)',
+    '  text: "{count}"',
     'f():',
-    '  box.X1Y0:',
-    '    shape: circle',
+    '  box.at(1, 0).shape = circle',
     '  for c in box.children:',
-    '    wait_sec(1)',
+    '    wait(1 second)',
   ].join('\n');
 
   it('attributes: docs, type and link', () => {
     const h = hoverAt(src, 'color')!;
     expect(h.contents).toContain('**color**');
     expect(h.contents).toContain('Background colour');
-    expect(h.contents).toContain('vi-learn:attr-appearance');
+    expect(h.contents).toContain('vi-learn:colour-shape-images');
     expect(textAt(src, h.range)).toBe('color');
   });
 
@@ -59,24 +58,24 @@ describe('hover', () => {
   it('containers: summary of key attributes', () => {
     const h = hoverAt(src, 'box', 1)!;
     expect(h.contents).toContain('main box:');
-    expect(h.contents).toContain('width: max');
-    expect(h.contents).toContain('repeat_by: 2, 2');
+    expect(h.contents).toContain('size: max, auto');
+    expect(h.contents).toContain('repeat: 2, 2');
   });
 
   it('params, loop variables, built-ins, instances, keywords', () => {
     expect(hoverAt(src, 'step', 1)!.contents).toContain('parameter of increment');
     expect(hoverAt(src, 'c in')!.contents).toContain('loop variable');
-    expect(hoverAt(src, 'wait_sec')!.contents).toContain('wait_sec(seconds)');
-    expect(hoverAt(src, 'X1Y0')!.contents).toContain('column 1, row 0');
+    expect(hoverAt(src, 'wait')!.contents).toContain('wait(time)');
+    expect(hoverAt(src, 'at(')!.contents).toContain('One copy of a repeated container');
     expect(hoverAt(src, 'for')!.contents).toContain('keyword');
   });
 
   it('works on a broken line (token fallback)', () => {
-    const broken = 'main a:\n  color: red\n  width\n';
-    const h = hoverAt(broken, 'width', 0, 1);
+    const broken = 'main a:\n  color: red\n  size\n';
+    const h = hoverAt(broken, 'size', 0, 1);
     expect(h).toBeNull(); // no colon: not an attribute yet
-    const h2 = hoverAt('main a:\n  width: [\n  color: red\n', 'width');
-    expect(h2!.contents).toContain('**width**');
+    const h2 = hoverAt('main a:\n  size: [, auto\n  color: red\n', 'size');
+    expect(h2!.contents).toContain('**size**');
   });
 
   it('fixture: todo task parameter knows its type', () => {
@@ -95,28 +94,28 @@ describe('signature help', () => {
   });
 
   it('nesting: commas inside inner calls and lists do not count', () => {
-    const s = sig('add(a, b):\n  return a\nf():\n  add(length([1, 2, 3]), |)\n')!;
+    const s = sig('add(a, b):\n  return a\nf():\n  add(rgb(1, [2, 3], 4), |)\n')!;
     expect(s.activeParameter).toBe(1);
-    const inner = sig('add(a, b):\n  return a\nf():\n  add(length(|\n')!;
-    expect(inner.signatures[0].label).toBe('length(array)');
+    const inner = sig('add(a, b):\n  return a\nf():\n  add(rgb(|\n')!;
+    expect(inner.signatures[0].label).toBe('rgb(red, green, blue, opacity?)');
   });
 
   it('built-ins and array methods', () => {
-    expect(sig('f():\n  wait_sec(|)\n')!.signatures[0].label).toBe('wait_sec(seconds)');
-    expect(sig('f():\n  x = random(number in range(1, |))\n')!.signatures[0].label).toBe('range(start, end)');
+    expect(sig('f():\n  wait(|)\n')!.signatures[0].label).toBe('wait(time)');
+    expect(sig('f():\n  x = random(range(1, |))\n')!.signatures[0].label).toBe('range(start, end)');
     expect(sig('items = [1]\nf():\n  items.add(|)\n')!.signatures[0].label).toBe('array.add(item)');
     expect(sig('main a:\n  color: rgb(1, 2, |)\n')!.activeParameter).toBe(2);
   });
 
   it('parameterised containers in children', () => {
-    const s = sig('card(user, size):\n  text_content: user\nmain a:\n  children: [card(1, |)]\n')!;
+    const s = sig('card(user, size):\n  text: user\nmain a:\n  children:\n    card(1, |)\n')!;
     expect(s.signatures[0].label).toBe('card(user, size) → container');
     expect(s.activeParameter).toBe(1);
   });
 
   it('inside a string argument and a placeholder', () => {
     expect(sig('f():\n  visit("https://|")\n')!.signatures[0].label).toBe('visit(url)');
-    expect(sig('main a:\n  text_content: "{length(|)}"\n')!.signatures[0].label).toBe('length(array)');
+    expect(sig('main a:\n  text: "{rgb(|)}"\n')!.signatures[0].label).toBe('rgb(red, green, blue, opacity?)');
   });
 
   it('none outside calls and on definition headers', () => {

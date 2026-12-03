@@ -32,11 +32,11 @@ function withEnv(shell: string, cmd: string): string {
  * Expo sign-in, signing keys and Apple prompts happen there. Build numbers count up by themselves.
  */
 async function buildNative() {
-  const entry = editor.previewEntry ?? 'main.vi';
+  const entry = editor.previewEntry ?? 'src/main.vi';
   const source = editor.textOf(entry) ?? (await api.fsRead(entry).catch(() => null));
   if (source == null) return notify.error(`Couldn't read ${entry}.`);
-  // The config usually lives in config.vi (imported by main.vi): give appManifest the project's files.
-  const m = service.appManifest(source, workspace.info?.name ?? 'vi-app', undefined, (p: string) => editor.textOf(p) ?? viService.files.get(p) ?? null, entry);
+  // The config lives in its own file (src/config.vi): give appManifest the project's files.
+  const m = service.appManifest(source, workspace.info?.name ?? 'vi-app', undefined, (p: string) => editor.textOf(p) ?? viService.files.get(p) ?? null, entry, () => [...viService.files.keys()]);
   if (m.problems.length) return notify.error(`Fix the config first: ${m.problems.join(' ')}`);
   const platform = await choice.choose(
     `Build "${m.name}" ${m.version}`,
@@ -62,9 +62,12 @@ async function buildNative() {
   );
   if (!kind || kind === 'cancel') return;
   try {
-    await api.buildPrepare({ name: m.name, id: m.id, version: m.version, slug: m.slug, icon: m.icon, splash: m.splash });
+    await api.buildPrepare({ name: m.name, id: m.id, version: m.version, slug: m.slug, icon: m.icon, splash: m.splash, scheme: m.scheme, website: m.website, ads: m.ads, mapsKey: m.mapsKey });
   } catch (e) {
     return notify.error(errMsg(e));
+  }
+  if (m.website) {
+    notify.info(`Website links: upload the two files in .vi/website/.well-known/ to https://${m.website}/.well-known/ (fill in your Apple team id and the app's signing fingerprint first; the files say how).`);
   }
   const shell = settings.get<string>('terminal.shell') ?? 'powershell';
   const cmd = withEnv(shell, `npx --yes eas-cli@latest build --platform ${platform} --profile ${kind}`);

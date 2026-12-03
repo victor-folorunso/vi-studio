@@ -1,0 +1,22 @@
+<# A to-do list.
+   config.vi    app name, icon and splash screen
+   theme.vi     colours
+   tasks.vi     the list and the functions that change it
+   components/  the pieces the screen is built from #>
+
+main home:
+  color: page
+  space_inside: top 24, left right 20
+  space_between: 20
+  children:
+    header
+    input_bar
+    task_list
+
+  <# Scrolls when the list is longer than the screen #>
+  task_list:
+    size: auto, max
+    arrange: scroll
+    space_between: 10
+    children:
+      task_row(tasks) if (tasks.count > 0) else empty_state

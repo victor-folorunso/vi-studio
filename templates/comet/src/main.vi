@@ -1,0 +1,46 @@
+<# Comet Glide: tap to keep a comet in the air and weave it through
+   gates of light. Each gate you pass is a point.
+   config.vi    app name, icon and splash screen
+   theme.vi     night-sky colours
+   world.vi     what is in the game and where it is
+   play.vi      the rules: tap, gravity, gates, score, crash
+   components/  stars, the comet, the gates and the cards on top #>
+
+main home:
+  color: sky
+  arrange: center
+  children:
+    field
+
+  <# The playing area: the whole screen.
+     Everything inside is placed with place: x, y. #>
+
+  field:
+    size: max, max
+    arrange: column
+    children:
+      star(stars[0])
+      star(stars[1])
+      star(stars[2])
+      star(stars[3])
+      star(stars[4])
+      star(stars[5])
+      star(stars[6])
+      star(stars[7])
+      star(stars[8])
+      star(stars[9])
+      gate_top(gates[0])
+      gate_bottom(gates[0])
+      gate_top(gates[1])
+      gate_bottom(gates[1])
+      gate_top(gates[2])
+      gate_bottom(gates[2])
+      comet_parts
+      score_display
+      ready_card
+      over_card
+    <# The moment the comet's head overlaps any pillar, it crashes #>
+    on_hit:
+      comet_head, gate_top: hit()
+      comet_head, gate_bottom: hit()
+    on_touch: tap()

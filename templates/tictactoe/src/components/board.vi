@@ -1,0 +1,66 @@
+<# The 3 × 3 board. Each cell is one copy of `cell` (repeat: 3, 3);
+   board.at(x, y) finds one by column and row. #>
+board:
+  size: max, auto
+  color: white
+  shape: rounded
+  arrange: center
+  space_inside: top bottom 14
+  children:
+    cell
+
+cell:
+  repeat: 3, 3
+  size: 28
+  color: cell_color
+  shape: rounded
+  text: ""
+  text_style: 46, bold
+  arrange: center
+  space_between: 10
+  on_tap: make_move(cell)
+
+make_move(target):
+  if (not game_over and target.text == ""):
+    target:
+      text: current_player
+      text_style: violet if (current_player == "X") else coral
+    check_winner()
+    if (not game_over):
+      next_turn()
+
+<# Same mark three times in a line? #>
+line(a, b, c):
+  return a != "" and a == b and b == c
+
+check_winner():
+  A = cell.at(0, 0).text
+  B = cell.at(1, 0).text
+  C = cell.at(2, 0).text
+  D = cell.at(0, 1).text
+  E = cell.at(1, 1).text
+  F = cell.at(2, 1).text
+  G = cell.at(0, 2).text
+  H = cell.at(1, 2).text
+  I = cell.at(2, 2).text
+  if (line(A, B, C) or line(A, D, G) or line(A, E, I)):
+    finish(A)
+  else if (line(D, E, F) or line(B, E, H) or line(C, E, G)):
+    finish(E)
+  else if (line(G, H, I) or line(C, F, I)):
+    finish(I)
+  else:
+    all_filled = true
+    for c in cell.children:
+      if (c.text == ""):
+        all_filled = false
+    if (all_filled):
+      finish("Draw")
+
+new_game():
+  for c in cell.children:
+    c:
+      text: ""
+  current_player = "X"
+  game_over = false
+  winner = ""

@@ -3,7 +3,8 @@
  * file operations and the filesystem watcher.
  */
 import { viService } from '$lib/editor/vi-service';
-import { rewriteImports } from '@vi/compiler';
+import { entryOf } from '$lib/editor/entry';
+import { service } from '@vi/compiler';
 import { api, isTauri, listen, pickFolder, pickFile, revealInOs, clipboardWrite, type ProjectInfo, type DirEntry } from '$lib/tauri';
 import { settings } from './settings.svelte';
 import { notify } from './ui.svelte';
@@ -38,6 +39,9 @@ export function baseName(p: string) {
 export function joinPath(dir: string, name: string) {
   return dir ? `${dir}/${name}` : name;
 }
+
+/** Files the compiler reads: .vi files, and the .js / .ts / .tsx files in src/ (piece 32). */
+const isCodeFile = (p: string): boolean => /\.vi$/i.test(p) || (/^src\/.*\.(jsx?|tsx?)$/i.test(p) && !/\.d\.ts$/i.test(p));
 
 class Workspace {
   info = $state<ProjectInfo | null>(null);
@@ -93,10 +97,14 @@ class Workspace {
       await this.loadDir('');
       await api.watch().catch((e) => log(`File watcher unavailable: ${e}`, 'stderr'));
       await this.syncViFiles(true);
+      await this.syncAssets();
       await this.loadRecent();
       log(`Opened ${info.path}`);
       if (opts.restore !== false) await session.restoreFor(info.path);
-      if (!editor.allTabs().length && this.dirs['']?.some((e) => e.name === 'main.vi')) await editor.openFile('main.vi', { pinned: true });
+      if (!editor.allTabs().length) {
+        const entry = entryOf((p) => viService.files.has(p));
+        if (entry) await editor.openFile(entry, { pinned: true });
+      }
       if (settings.get<boolean>('preview.autoStart')) preview.start().catch(() => {});
       return true;
     } catch (e) {
@@ -180,7 +188,7 @@ class Workspace {
     }
   }
 
-  /** Turn the open (empty) folder into a Vi project from a template, then open main.vi. */
+  /** Turn the open (empty) folder into a Vi project from a template, then open src/main.vi. */
   async initProject(template?: string) {
     if (!this.info) return;
     try {
@@ -188,7 +196,8 @@ class Workspace {
       this.#allFiles = null;
       await this.loadDir('');
       await this.syncViFiles(true);
-      await editor.openFile('main.vi', { pinned: true });
+      await this.syncAssets();
+      await editor.openFile(entryOf((p) => viService.files.has(p)) ?? 'src/main.vi', { pinned: true });
       if (settings.get<boolean>('preview.autoStart')) preview.start().catch(() => {});
     } catch (e) {
       notify.error(errMsg(e));
@@ -254,8 +263,15 @@ class Workspace {
     }
     await Promise.all([...dirs].map((d) => this.loadDir(d)));
     for (const p of paths) editor.onDiskChange(p);
-    const vi = paths.filter((p) => /\.vi$/i.test(p));
+    const vi = paths.filter(isCodeFile);
     if (vi.length) await this.syncViFiles(false, vi);
+    if (paths.some((p) => /^assets(\/|$)/i.test(p))) await this.syncAssets();
+  }
+
+  /** Tell the language worker which files are in assets/, so `\` completes asset paths. */
+  async syncAssets() {
+    if (!this.info) return;
+    viService.setAssets((await this.allFiles()).filter((p) => /^assets\//i.test(p)));
   }
 
   /**
@@ -264,8 +280,9 @@ class Workspace {
    */
   async syncViFiles(replace: boolean, only?: string[]) {
     if (!this.info) return;
-    const allVi = (await this.allFiles()).filter((p) => /\.vi$/i.test(p));
-    this.noViFiles = allVi.length === 0;
+    const all = await this.allFiles();
+    const allVi = all.filter(isCodeFile);
+    this.noViFiles = !all.some((p) => /\.vi$/i.test(p));
     const paths = only ?? allVi;
     const files: Record<string, string | null> = {};
     await Promise.all(paths.slice(0, 2000).map(async (p) => {
@@ -430,10 +447,7 @@ class Workspace {
     }
   }
 
-  /**
-   * Files or folders moved / were renamed: offer to point every `import` at the new paths
-   * (like Python refactoring in an IDE). Setting files.updateImportsOnMove: prompt | always | never.
-   */
+  /** Files or folders moved / were renamed: the language worker learns the new names. */
   async afterMove(pairs: Array<[string, string]>) {
     const known = [...new Set([...viService.files.keys()])];
     const moves = new Map<string, string>();
@@ -441,51 +455,10 @@ class Workspace {
       if (/\.vi$/i.test(from)) moves.set(from, to);
       else for (const p of known) if (p.startsWith(from + '/')) moves.set(p, to + p.slice(from.length));
     }
-    // the language worker learns the new names either way
     const gone: Record<string, string | null> = {};
     for (const [from] of moves) gone[from] = null;
     if (moves.size) viService.setFiles(gone);
     await this.syncViFiles(false, [...moves.values()]);
-    if (!moves.size) return;
-    const mode = settings.get<string>('files.updateImportsOnMove') ?? 'prompt';
-    if (mode === 'never') return;
-    // which files import a moved one?
-    const candidates = [...new Set([...viService.files.keys()])];
-    const updates: Array<{ path: string; text: string }> = [];
-    for (const p of candidates) {
-      const text = editor.textOf(p) ?? viService.files.get(p);
-      if (text === undefined || text === null) continue;
-      const next = rewriteImports(text, moves);
-      if (next !== null) updates.push({ path: p, text: next });
-    }
-    if (!updates.length) return;
-    if (mode === 'prompt') {
-      const names = updates.map((u) => u.path);
-      const r = await choice.choose(
-        `Update imports in ${updates.length} file${updates.length === 1 ? '' : 's'}?`,
-        `${names.slice(0, 6).join(', ')}${names.length > 6 ? ', …' : ''} import${updates.length === 1 ? 's' : ''} what you moved. Point ${updates.length === 1 ? 'it' : 'them'} at the new location?`,
-        [
-          { id: 'yes', label: 'Update imports', primary: true },
-          { id: 'always', label: 'Always' },
-          { id: 'no', label: 'Not now' },
-        ],
-      );
-      if (r === 'always') settings.set('files.updateImportsOnMove', 'always');
-      if (r !== 'yes' && r !== 'always') return;
-    }
-    let failed = 0;
-    for (const u of updates) {
-      if (!(await editor.replaceText(u.path, u.text))) {
-        try {
-          await api.fsWrite(u.path, u.text);
-        } catch {
-          failed++;
-        }
-      }
-    }
-    await this.syncViFiles(false, updates.map((u) => u.path));
-    if (failed) notify.error(`Could not update ${failed} file${failed === 1 ? '' : 's'}.`);
-    else notify.info(`Updated imports in ${updates.length} file${updates.length === 1 ? '' : 's'}.`);
   }
 
   async importExternal(absPaths: string[], dest = this.targetDir()) {

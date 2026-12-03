@@ -65,54 +65,71 @@ export function isKeyword(s: string): boolean {
   return VI_KEYWORDS.has(s);
 }
 
-/** `[Learn more](vi-learn:<id>)` */
+/** `[Learn more](vi-learn:<id>)`, with ids from docs/learn/index.json. */
 export function learn(id: string | undefined): string {
-  return id ? `\n\n[Learn more](vi-learn:${id})` : '';
+  if (!id) return '';
+  return `\n\n[Learn more](vi-learn:${id})`;
 }
+
+const LESSON_OF_ATTR: Record<string, string> = {};
+const lessonFor = (lesson: string, names: string[]) => names.forEach((n) => (LESSON_OF_ATTR[n] = lesson));
+lessonFor('size-and-space', ['size', 'space_inside', 'space_between', 'space_around']);
+lessonFor('arrange-and-place', ['arrange', 'place']);
+lessonFor('text', ['text', 'text_style']);
+lessonFor('colour-shape-images', ['color', 'shape', 'image', 'shadow', 'see_through', 'outline', 'flip', 'tilt', 'animate', 'visible']);
+lessonFor('kinds', ['button', 'input', 'search', 'icon', 'link']);
+lessonFor('sound-and-video', ['audio', 'video']);
+lessonFor('repeat', ['repeat']);
+lessonFor('containers', ['children']);
 
 /** Lesson (docs/learn/index.json id) for an attribute name. */
 export function attrLesson(name: string): string {
-  if (name === 'repeat_by' || name === 'item') return 'repeat-by';
-  if (name === 'children') return 'attr-children';
-  if (name.startsWith('on_') || name === 'event_listeners') return 'attr-events';
-  if (name.startsWith('text_') || name === 'audio_content' || name === 'video_content') return 'attr-text';
-  if (name.startsWith('align_') || name.includes('padding') || name === 'margin') return 'attr-alignment';
-  if (['color', 'background_image', 'background_image_blur'].includes(name)) return 'attr-appearance';
-  if (['visibility', 'width', 'height', 'shape', 'position'].includes(name)) return 'attr-layout';
-  if (['scrollable', 'type', 'placeholder', 'icon', 'id'].includes(name)) return 'attr-behavior';
-  return 'attr-basics';
+  if (LESSON_OF_ATTR[name]) return LESSON_OF_ATTR[name]!;
+  if (name.startsWith('on_')) return 'events';
+  return 'containers';
 }
 
 export const BUILTIN_LESSON: Record<string, string> = {
+  print: 'console-programs',
   visit: 'functions',
-  play: 'functions',
-  wait_sec: 'updating-the-display',
+  play: 'sound-and-video',
+  pause: 'sound-and-video',
+  wait: 'timers',
+  every: 'timers',
+  stop: 'timers',
   random: 'functions',
   range: 'functions',
-  length: 'functions',
-  go_to: 'functions',
-  go_back: 'functions',
-  rgb: 'attr-appearance',
+  go_to: 'screens',
+  go_back: 'screens',
+  rgb: 'colour-shape-images',
 };
 
 export const KEYWORD_LESSON: Record<string, string> = {
-  main: 'main-container',
+  main: 'first-app',
   if: 'control-flow',
   else: 'control-flow',
   for: 'control-flow',
   in: 'control-flow',
   while: 'control-flow',
   return: 'functions',
-  and: 'booleans',
-  or: 'booleans',
-  not: 'booleans',
-  true: 'booleans',
-  false: 'booleans',
+  and: 'control-flow',
+  or: 'control-flow',
+  not: 'control-flow',
+  true: 'data',
+  false: 'data',
   to: 'data',
-  from: 'imports',
-  import: 'imports',
+  from: 'files',
+  import: 'files',
   config: 'config',
+  phone: 'screens',
+  tablet: 'screens',
+  desktop: 'screens',
 };
+
+/** Every lesson id a Learn more link can point to (checked against docs/learn/index.json by the tests). */
+export function learnLinkTargets(): string[] {
+  return [...new Set([...Object.values(LESSON_OF_ATTR), ...Object.values(BUILTIN_LESSON), ...Object.values(KEYWORD_LESSON), 'events', 'containers', 'arrange-and-place', 'text'])];
+}
 
 /** Pad a rank into a sortText prefix. */
 export function rank(n: number, label: string): string {

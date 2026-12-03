@@ -3,16 +3,39 @@
   "name": "Vi",
   "scopeName": "source.vi",
   "patterns": [
-    { "include": "#comments" },
-    { "include": "#keywords" },
-    { "include": "#strings" },
-    { "include": "#numbers" },
-    { "include": "#constants" },
-    { "include": "#builtins" },
-    { "include": "#functions" },
-    { "include": "#attributes" },
-    { "include": "#operators" },
-    { "include": "#containers" }
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#assets"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#functions"
+    },
+    {
+      "include": "#attributes"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#containers"
+    }
   ],
   "repository": {
     "comments": {
@@ -27,6 +50,10 @@
               "match": "\\\\."
             }
           ]
+        },
+        {
+          "name": "comment.line.number-sign.vi",
+          "match": "#(?!>).*$"
         }
       ]
     },
@@ -70,10 +97,18 @@
               "begin": "\\{",
               "end": "\\}",
               "patterns": [
-                { "include": "#keywords" },
-                { "include": "#numbers" },
-                { "include": "#constants" },
-                { "include": "#operators" }
+                {
+                  "include": "#keywords"
+                },
+                {
+                  "include": "#numbers"
+                },
+                {
+                  "include": "#constants"
+                },
+                {
+                  "include": "#operators"
+                }
               ]
             }
           ]
@@ -107,7 +142,7 @@
       "patterns": [
         {
           "name": "constant.language.boolean.vi",
-          "match": "\\b(true|false)\\b"
+          "match": "\\b(true|false|empty)\\b"
         },
         {
           "name": "constant.language.null.vi",
@@ -188,6 +223,14 @@
         {
           "name": "entity.name.type.container.vi",
           "match": "^\\s*([a-zA-Z_][a-zA-Z0-9_]*)(?=\\s*:|\\s*,)"
+        }
+      ]
+    },
+    "assets": {
+      "patterns": [
+        {
+          "name": "string.unquoted.asset.vi",
+          "match": "@[\\w.\\-/]+"
         }
       ]
     }

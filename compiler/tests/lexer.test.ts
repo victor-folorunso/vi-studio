@@ -134,11 +134,11 @@ describe('strings', () => {
   });
 
   it('supports multi-line strings indented further', () => {
-    const src = 'a:\n  text_content: "This text can span\n                 multiple lines"\n  b: 1';
+    const src = 'a:\n  text: "This text can span\n                 multiple lines"\n  b: 1';
     const toks = tokenize(src);
     const s = toks.find((t) => t.type === 'string')!;
     expect(s.value).toBe('This text can span multiple lines');
-    expect(s).toMatchObject({ line: 2, col: 17, endLine: 3, endCol: 33 });
+    expect(s).toMatchObject({ line: 2, col: 9, endLine: 3, endCol: 33 });
     expect(find(toks, 'b')).toMatchObject({ line: 4, col: 3 });
   });
 
@@ -163,18 +163,22 @@ describe('strings', () => {
 });
 
 describe('paths', () => {
-  it('reads unquoted asset paths', () => {
-    const p = tokenize('icon: \\\\assets\\\\icon.png').find((t) => t.type === 'path')!;
-    expect(p).toMatchObject({ value: 'assets/icon.png', line: 1, col: 7, endLine: 1, endCol: 25 });
+  it('reads @ asset paths', () => {
+    const p = tokenize('icon: @icon.png').find((t) => t.type === 'path')!;
+    expect(p).toMatchObject({ value: 'assets/icon.png', line: 1, col: 7, endLine: 1, endCol: 16 });
   });
 
-  it('normalises nested paths and single backslashes', () => {
-    expect(vals('a: \\\\assets\\\\textures\\\\wood.jpg')[2]).toBe('assets/textures/wood.jpg');
-    expect(vals('a: \\assets\\my-file_2.png')[2]).toBe('assets/my-file_2.png');
+  it('reads nested paths', () => {
+    expect(vals('a: @textures/wood.jpg')[2]).toBe('assets/textures/wood.jpg');
+    expect(vals('a: @my-file_2.png')[2]).toBe('assets/my-file_2.png');
   });
 
   it('stops at punctuation', () => {
-    expect(types('[\\\\a.png, \\\\b.png]')).toEqual(['lbracket', 'path', 'comma', 'path', 'rbracket', 'newline', 'eof']);
+    expect(types('play(@a.mp3, @b.png)')).toEqual(['identifier', 'lparen', 'path', 'comma', 'path', 'rparen', 'newline', 'eof']);
+  });
+
+  it('has no backslash paths', () => {
+    expect(lexError('a: \\\\x.png').code).toBe('lex/unexpected-char');
   });
 });
 
@@ -198,17 +202,21 @@ describe('numbers', () => {
 
 describe('operators and keywords', () => {
   it('reads every operator', () => {
-    expect(types('>= <= == != = + - * / ! > < : , . ( ) [ ] { }').slice(0, -2)).toEqual([
-      'gte', 'lte', 'eq', 'neq', 'assign', 'plus', 'minus', 'multiply', 'divide', 'not', 'gt', 'lt',
+    expect(types('>= <= == != = + - * / > < : , . ( ) [ ] { }').slice(0, -2)).toEqual([
+      'gte', 'lte', 'eq', 'neq', 'assign', 'plus', 'minus', 'multiply', 'divide', 'gt', 'lt',
       'colon', 'comma', 'dot', 'lparen', 'rparen', 'lbracket', 'rbracket', 'lbrace', 'rbrace',
     ]);
   });
 
   it('separates keywords from identifiers', () => {
-    const toks = tokenize('main if else for in while return true false and or not all range to event_listeners from import maine _x x1');
+    const toks = tokenize('main if else for in while return true false and or not to from import all range maine _x x1');
     const kinds = toks.filter((t) => t.value !== null).map((t) => t.type);
-    expect(kinds.slice(0, 18).every((k) => k === 'keyword')).toBe(true);
-    expect(kinds.slice(18)).toEqual(['identifier', 'identifier', 'identifier']);
+    expect(kinds.slice(0, 15).every((k) => k === 'keyword')).toBe(true);
+    expect(kinds.slice(15)).toEqual(['identifier', 'identifier', 'identifier', 'identifier', 'identifier']);
+  });
+
+  it("explains that '!' is written 'not'", () => {
+    expect(lexError('x = !done').message).toContain("Write 'not' instead of '!'");
   });
 
   it('gives every token 1-based, end-exclusive locations', () => {
@@ -224,7 +232,7 @@ describe('operators and keywords', () => {
 
 describe('errors', () => {
   it('reports unexpected characters', () => {
-    const e = lexError('a = 1\nb = 2 @ 3');
+    const e = lexError('a = 1\nb = 2 $ 3');
     expect(e.code).toBe('lex/unexpected-char');
     expect(e.loc).toEqual({ line: 2, col: 7, endLine: 2, endCol: 8 });
   });
@@ -243,7 +251,7 @@ describe('errors', () => {
 
 describe('performance', () => {
   it('lexes a large file quickly', () => {
-    const block = 'box:\n  color: blue\n  text_content: "Count: {count}"\n  children: [a, b, c]\n<# comment #>\n';
+    const block = 'box:\n  color: blue\n  text: "Count: {count}"\n  children:\n    a\n    b\n    c\n<# comment #>\n';
     const src = block.repeat(5000);
     const t0 = performance.now();
     const toks = tokenize(src);

@@ -9,6 +9,7 @@
  *   → { type: 'cancel', id }                               drop a query that hasn't been answered yet
  *   → { type: 'close', uri }
  *   → { type: 'files', files, replace? }                  project .vi files (path → text) for imports
+ *   → { type: 'assets', assets }                          files in assets/ (project-relative) for asset completions
  *   ← { type: 'ready' }
  *   ← { type: 'compiled', uri, version, cancelled?, result?, symbols? }
  *   ← { type: 'result', id, cancelled?, value? }
@@ -33,6 +34,8 @@ const docs = new Map<string, Entry>();
 /** The project's .vi files by project-relative path (open editors keep theirs current). */
 const projectFiles = new Map<string, string>();
 const PLAYGROUND = 'playground.vi';
+/** Files in the project's assets folder (project-relative), for completing asset paths. */
+let projectAssets: string[] = [];
 const readFile = (p: string) => projectFiles.get(p) ?? projectFiles.get([...projectFiles.keys()].find((k) => k.toLowerCase() === p.toLowerCase()) ?? '') ?? null;
 
 /** Another file changed: documents that may import it are rebuilt on next use. */
@@ -63,7 +66,7 @@ const METHODS = new Set([
 function docOf(e: Entry): ViDocument {
   if (!e.doc) {
     try {
-      e.doc = service.createDocument(e.text, { fileName: e.fileName, files: readFile, listFiles: () => [...projectFiles.keys()], library: isLibraryFile(e.fileName, (p) => readFile(p) !== null) });
+      e.doc = service.createDocument(e.text, { fileName: e.fileName, files: readFile, listFiles: e.fileName === PLAYGROUND ? undefined : () => [...projectFiles.keys()], listAssets: () => projectAssets, library: isLibraryFile(e.fileName, (p) => readFile(p) !== null) });
     } catch {
       e.doc = { source: e.text, program: null, diagnostics: [], internal: null };
     }
@@ -79,7 +82,7 @@ function runCompile(uri: string, version: number) {
   }
   let result: ReturnType<typeof compile>;
   try {
-    result = compile(e.text, { fileName: e.fileName, files: readFile, autoMain: e.fileName === PLAYGROUND, library: isLibraryFile(e.fileName, (p) => readFile(p) !== null) });
+    result = compile(e.text, { fileName: e.fileName, files: readFile, listFiles: e.fileName === PLAYGROUND ? undefined : () => [...projectFiles.keys()], autoMain: e.fileName === PLAYGROUND, library: isLibraryFile(e.fileName, (p) => readFile(p) !== null) });
   } catch (err) {
     const message = `Compiler crashed: ${err instanceof Error ? err.message : String(err)}`;
     result = { files: {}, ok: false, program: null, kind: null, imports: [], diagnostics: [{ message, severity: 'error', line: 1, col: 1, endLine: 1, endCol: 2, code: 'internal' }] };
@@ -121,6 +124,9 @@ scope.onmessage = (ev: MessageEvent) => {
       invalidate();
       return;
     }
+    case 'assets':
+      projectAssets = Array.isArray(m.assets) ? m.assets : [];
+      return;
     case 'compile':
       setTimeout(() => runCompile(m.uri, m.version), 0);
       return;

@@ -39,13 +39,23 @@ export type Expr =
   | IndexExpr
   | CallExpr
   | MethodCallExpr
-  | InlineContainerExpr;
+  | InlineContainerExpr
+  | ActionExpr
+  | DurationExpr;
 
-/** Number, string (with no interpolation) or boolean. */
+/** A time with its unit: `3 seconds`, `delay minutes`. `unit` is singular: second … year. */
+export interface DurationExpr {
+  kind: 'duration';
+  value: Expr;
+  unit: 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
+  loc: Loc;
+}
+
+/** Number, string (with no interpolation), boolean, or `empty` (no value; value null). */
 export interface LiteralExpr {
   kind: 'literal';
-  value: number | string | boolean;
-  valueType: 'number' | 'string' | 'boolean';
+  value: number | string | boolean | null;
+  valueType: 'number' | 'string' | 'boolean' | 'empty';
   loc: Loc;
 }
 
@@ -165,6 +175,16 @@ export interface MethodCallExpr {
   loc: Loc;
 }
 
+/**
+ * Statements written as an event's value: `on_tap: count = count + 1`, or
+ * `on_tap:` with the actions on indented lines below.
+ */
+export interface ActionExpr {
+  kind: 'action';
+  body: Stmt[];
+  loc: Loc;
+}
+
 /** A container defined inline inside a children array: `header:` + indented attributes. */
 export interface InlineContainerExpr {
   kind: 'inline_container';
@@ -274,6 +294,10 @@ export interface Attribute {
   /** Range of the whole line; nameLoc covers just the name. */
   loc: Loc;
   nameLoc: Loc;
+  /** Made by the compiler for `repeat: item in list`: a per-copy local, not an attribute. */
+  binding?: boolean;
+  /** The name as written, when the compiler turned it into another one (`on_hit` → on_collide). */
+  written?: string;
 }
 
 export interface ContainerDef {
@@ -298,6 +322,10 @@ export interface FunctionDef {
 export interface VariableDef {
   name: string;
   value: Expr;
+  /** Where it is kept: `saved` (on the phone), `secret` (the keychain), `cloud` (a database table). */
+  keep?: 'saved' | 'secret' | 'cloud';
+  /** `cloud tasks from todo_items = []`: the table, when it has another name. */
+  table?: string;
   loc: Loc;
   nameLoc: Loc;
 }
@@ -327,4 +355,22 @@ export interface Program {
    */
   mainFunction?: string | null;
   config: ContainerDef | null;
+  /** `themes:` holds named themes (`light:`, `dark:`), each naming its colours. */
+  themes?: ContainerDef | null;
+  /** Exports of the project's .js / .ts / .tsx files (piece 32), seen everywhere like Vi names. */
+  js?: JsExport[];
+}
+
+/** Something a project .js / .ts / .tsx file exports (the escape hatch, piece 32). */
+export interface JsExport {
+  name: string;
+  /** Project-relative path of the file ('src/js/confetti.ts'). */
+  file: string;
+  /** A function (called like a Vi function), a component (used in children:) or a plain value. */
+  kind: 'function' | 'component' | 'value';
+  /** An async function: waited for, like wait(). */
+  async: boolean;
+  /** A component's props, in the order its values are written: `chart(data, title)` → data, title. */
+  props: string[];
+  loc: Loc;
 }

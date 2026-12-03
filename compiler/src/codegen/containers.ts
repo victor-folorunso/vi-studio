@@ -10,8 +10,8 @@ import { declareLocals, writeHoisted, writeStmts } from './statements';
 import { eachStmt, stmtExprs, usesRepeatIndex, varNames } from './walk';
 
 /**
- * `item` (per-instance data) and unknown attributes whose name is read by the container's
- * other attributes are local bindings (`item: items[repeat_by.index]`, `text_content: item.name`).
+ * Compiler-made bindings (`task` from `repeat: task in tasks`) and unknown attributes whose name is
+ * read by the container's other attributes are local bindings (`label: "Hi"` then `text: label`).
  */
 function findBindings(attrs: Attribute[], extra: Stmt[]): Set<string> {
   const used = new Set<string>();
@@ -19,7 +19,7 @@ function findBindings(attrs: Attribute[], extra: Stmt[]): Set<string> {
   eachStmt(extra, (s) => stmtExprs(s).forEach((e) => varNames(e, used)));
   const out = new Set<string>();
   for (const a of attrs) {
-    if (a.name === 'item' || (!KNOWN_ATTRS.has(a.name) && !a.name.startsWith('on_') && used.has(a.name))) {
+    if (a.binding || (!KNOWN_ATTRS.has(a.name) && !a.name.startsWith('on_') && used.has(a.name))) {
       out.add(a.name);
     }
   }
@@ -86,61 +86,6 @@ interface Child {
   target: ContainerInfo | null;
 }
 
-/**
- * Static width of a container: a numeric literal `width:`. Null (never joins a row) when it is
- * repeated or positions itself with `align_self`.
- */
-function staticWidth(info: ContainerInfo | null): number | null {
-  if (!info || info.attributes.some((a) => a.name === 'repeat_by' || a.name === 'align_self')) return null;
-  let width: number | null = null;
-  for (const a of info.attributes) {
-    if (a.name !== 'width') continue;
-    width = a.value.kind === 'literal' && a.value.valueType === 'number' ? Number(a.value.value) : null;
-  }
-  return width;
-}
-
-/** The parent forces its own direction (`children_direction: row | column`). */
-function hasLiteralDirection(info: ContainerInfo): boolean {
-  const a = [...info.attributes].reverse().find((x) => x.name === 'children_direction');
-  if (!a) return false;
-  const v = a.value;
-  const word = v.kind === 'var' ? v.name : v.kind === 'literal' && v.valueType === 'string' ? String(v.value) : null;
-  return word === 'row' || word === 'column';
-}
-
-/**
- * Automatic rows: consecutive children with a literal width share a <Row> while their
- * widths add up to 100 or less. Single children and children without a width stay alone.
- */
-function groupRows(g: Gen, info: ContainerInfo, children: Child[]): string[] {
-  if (hasLiteralDirection(info)) return children.map((c) => c.jsx);
-  const out: string[] = [];
-  let group: Child[] = [];
-  let sum = 0;
-  const flush = () => {
-    if (group.length >= 2) {
-      g.usesRow = true;
-      out.push(['<Row>', ...group.map((c) => '  ' + c.jsx), '</Row>'].join('\n'));
-    } else out.push(...group.map((c) => c.jsx));
-    group = [];
-    sum = 0;
-  };
-  for (const child of children) {
-    const w = staticWidth(child.target);
-    if (w === null || w > 100) {
-      flush();
-      out.push(child.jsx);
-      continue;
-    }
-    if (sum + w > 100) flush();
-    group.push(child);
-    sum += w;
-  }
-  flush();
-  return out;
-}
-
 function childElements(g: Gen, info: ContainerInfo, value: Expr, c: ExprCtx): string[] {
   const children: Child[] = [];
   const one = (e: Expr): Child | null => {
@@ -174,11 +119,25 @@ function childElements(g: Gen, info: ContainerInfo, value: Expr, c: ExprCtx): st
       if (el) children.push(el);
     }
   }
-  return groupRows(g, info, children);
+  return children.map((x) => x.jsx);
 }
 
 function element(g: Gen, from: ContainerInfo, name: string, args: Expr[], loc: Expr['loc'], c: ExprCtx): Child | null {
   const target = lookupContainer(g, from, name);
+  const js = target ? undefined : g.js?.get(name);
+  if (js) {
+    if (js.exp.kind !== 'component') {
+      report(g, 'error', 'codegen/unknown-container', `'${name}' from ${js.exp.file} is not a component (a component returns JSX)`, loc);
+      return null;
+    }
+    const names = js.exp.props;
+    if (args.length > names.length) {
+      report(g, 'warning', 'codegen/argument-count',
+        `'${name}' takes ${names.length} value${names.length === 1 ? '' : 's'} (${names.join(', ') || 'none'}), got ${args.length}`, loc);
+    }
+    const props = args.slice(0, names.length).map((x, i) => ` ${names[i]}={${expr(g, x, c)}}`).join('');
+    return { jsx: `<${js.mod}.${name}${props} />`, target: null };
+  }
   if (!target) {
     const hidden = g.a.nestedByName.get(name);
     const msg = hidden
@@ -256,7 +215,7 @@ export function writeContainer(g: Gen, w: Writer, info: ContainerInfo): void {
     let childLines: string[] = [];
     if (childrenValue) {
       const perInstance =
-        setup.needsCtx && [...varNames(childrenValue)].some((n) => setup.locals.has(n));
+        (setup.needsCtx && [...varNames(childrenValue)].some((n) => setup.locals.has(n))) || usesRepeatIndex(childrenValue);
       if (perInstance) {
         const c: ExprCtx = { ...staticCtx, hasCtx: true, ctxUsed: { v: false } };
         const fw = new Writer(w.indentLevel + 2);

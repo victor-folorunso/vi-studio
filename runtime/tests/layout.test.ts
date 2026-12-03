@@ -31,7 +31,7 @@ describe('layout', () => {
     expect(parseAlign('centre', 'x')).toEqual({ corner: false, h: 'center', v: 'center' });
   });
   it('align_children, gap, paddings, margin', () => {
-    const L = boxLayout({ align_children: 'center', children_padding: 4, self_padding_top: 5, children_padding_top: 3, margin: [2, 6] }, parent);
+    const L = boxLayout({ align_children: 'center', children_padding: 4, self_padding_top: 8, margin: [2, 6] }, parent);
     expect(L.inner).toMatchObject({ justifyContent: 'center', alignItems: 'center', gap: 4, paddingTop: 8 });
     expect(L.style).toMatchObject({ marginTop: 2, marginRight: 6, marginBottom: 2, marginLeft: 6 });
     expect(edges([1, 2, 3, 4], 'm')).toEqual([1, 2, 3, 4]);
@@ -44,8 +44,7 @@ describe('layout', () => {
   });
   it('children_direction overrides the direction', () => {
     expect(boxLayout({ children_direction: 'row' }, parent).row).toBe(true);
-    expect(boxLayout({ type: 'scroller' }, parent).row).toBe(true);
-    expect(boxLayout({ type: 'scroller', children_direction: 'column' }, parent).row).toBe(false);
+    expect(boxLayout({ children_direction: 'column' }, parent).row).toBe(false);
   });
   it('in a row, a missing width fits the content and max shares the space', () => {
     const inRow = { ...parent, row: true };
@@ -59,12 +58,10 @@ describe('layout', () => {
 });
 
 describe('text', () => {
-  it('separate attributes and the array syntax', () => {
+  it('text attributes', () => {
     expect(textStyle({ text_font: 'bold', text_font_size: 16, text_color: 'blue' })).toEqual({ fontWeight: 'bold', fontSize: 16, color: '#007AFF' });
-    expect(textStyle({ text_content_style: { font: 'italic', font_size: 20, color: 'rgb(1, 2, 3)' } })).toEqual({ fontStyle: 'italic', fontSize: 20, color: 'rgb(1, 2, 3)' });
-    expect(textStyle({ text_content_style: { font: 'bold' }, text_font: 'italic' })).toEqual({ fontWeight: 'bold', fontStyle: 'italic' });
-    expect(textStyle({ text_content_font: '16' })).toEqual({ fontSize: 16 });
-    expect(textStyle({ text_content_font: 'Arial' })).toEqual({ fontFamily: 'Arial' });
+    expect(textStyle({ text_font: '16' })).toEqual({ fontSize: 16 });
+    expect(textStyle({ text_font: 'Arial' })).toEqual({ fontFamily: 'Arial' });
   });
 });
 

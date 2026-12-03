@@ -8,25 +8,25 @@ const nest = (src: string) => applyEdits(src, S.nestContainers(S.createDocument(
 describe('nest single-use containers', () => {
   const src = [
     'main main_screen:',
-    '  children: [header, body]',
+    '  children:\n    header\n    body',
     '',
     '<# The top bar #>',
     'header:',
-    '  height: 10',
-    '  children: [title]',
+    '  size: auto, 10',
+    '  children:\n    title',
     '',
     'title:',
-    '  text_content: "Hi"',
+    '  text: "Hi"',
     '',
     'body:',
-    '  height: max',
-    '  children: [card, card_list]',
+    '  size: auto, max',
+    '  children:\n    card\n    card_list',
     '',
     'card:',
-    '  height: 20',
+    '  size: auto, 20',
     '',
     'card_list:',
-    '  children: [card]',
+    '  children:\n    card',
     '',
   ].join('\n');
 
@@ -34,37 +34,35 @@ describe('nest single-use containers', () => {
     const out = nest(src);
     expect(out).toBe([
       'main main_screen:',
-      '  children: [header, body]',
-      '',
-      '  <# The top bar #>',
-      '  header:',
-      '    height: 10',
-      '    children: [title]',
-      '',
-      '    title:',
-      '      text_content: "Hi"',
-      '',
-      '  body:',
-      '    height: max',
-      '    children: [card, card_list]',
-      '',
-      '    card_list:',
-      '      children: [card]',
+      '  children:',
+      '    <# The top bar #>',
+      '    header:',
+      '      size: auto, 10',
+      '      children:',
+      '        title:',
+      '          text: "Hi"',
+      '    body:',
+      '      size: auto, max',
+      '      children:',
+      '        card',
+      '        card_list:',
+      '          children:',
+      '            card',
       '',
       'card:',
-      '  height: 20',
+      '  size: auto, 20',
       '',
     ].join('\n'));
     expect(compile(out).diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
   });
 
   it('leaves containers mentioned elsewhere (functions, go_to, strings) alone', () => {
-    const s = 'main m:\n  children: [a, b, c]\n\na:\n  width: 1\n\nb:\n  width: 1\n\nc:\n  text_content: "see b"\n\nf():\n  a:\n    width: 2\n';
+    const s = 'main m:\n  children:\n    a\n    b\n    c\n\na:\n  size: 1, auto\n\nb:\n  size: 1, auto\n\nc:\n  text: "see b"\n\nf():\n  a:\n    size: 2, auto\n';
     const out = nest(s);
-    expect(out).toContain('\na:\n  width: 1\n'); // modified by f()
-    expect(out).toContain('\nb:\n  width: 1\n'); // named in a string
-    expect(out).toContain('\n  c:\n    text_content: "see b"\n'); // only used by m
-    const go = 'main m:\n  children: [a]\n  on_click: go_to(a)\n\na:\n  width: 1\n';
+    expect(out).toContain('\na:\n  size: 1, auto\n'); // modified by f()
+    expect(out).toContain('\nb:\n  size: 1, auto\n'); // named in a string
+    expect(out).toContain('\n    c:\n      text: "see b"\n'); // only used by m, defined in its children
+    const go = 'main m:\n  children:\n    a\n  on_tap: go_to(a)\n\na:\n  size: 1, auto\n';
     expect(S.nestContainers(S.createDocument(go))).toEqual([]);
   });
 
@@ -78,6 +76,6 @@ describe('nest single-use containers', () => {
   });
 
   it('does nothing on a file that does not parse', () => {
-    expect(S.nestContainers(S.createDocument('main m:\n  children: [a\n\na:\n  width: 1\n'))).toEqual([]);
+    expect(S.nestContainers(S.createDocument('main m:\n  children: [a\n\na:\n  size: 1, auto\n'))).toEqual([]);
   });
 });

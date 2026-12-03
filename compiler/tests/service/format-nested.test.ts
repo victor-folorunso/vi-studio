@@ -6,17 +6,17 @@ const fmt = (src: string, nest = false) => applyEdits(src, S.format(S.createDocu
 
 describe('format: nested containers', () => {
   it('re-indents children and puts one blank line before each nested container', () => {
-    const src = 'main main_screen:\n    children: [header, body]\n    header:\n        text_content: "a"\n    <# the body #>\n    body:\n        height: max\n';
-    expect(fmt(src)).toBe('main main_screen:\n  children: [header, body]\n\n  header:\n    text_content: "a"\n\n  <# the body #>\n  body:\n    height: max\n');
+    const src = 'main main_screen:\n    children:\n      header\n      body\n    header:\n        text: "a"\n    <# the body #>\n    body:\n        size: auto, max\n';
+    expect(fmt(src)).toBe('main main_screen:\n  children:\n    header\n    body\n\n  header:\n    text: "a"\n\n  <# the body #>\n  body:\n    size: auto, max\n');
   });
 
   it('leaves modify blocks in functions alone', () => {
-    const src = 'go():\n  banner:\n    color: red\n  wait_sec(1)\n';
+    const src = 'go():\n  banner:\n    color: red\n  wait(1 second)\n';
     expect(fmt(src)).toBe(src);
   });
 
   it('with nestContainers: nests and formats in one go', () => {
-    const src = 'main m:\n  children: [a]\na:\n   width: 10\n';
-    expect(fmt(src, true)).toBe('main m:\n  children: [a]\n\n  a:\n    width: 10\n');
+    const src = 'main m:\n  children:\n    a\na:\n   size: 10, auto\n';
+    expect(fmt(src, true)).toBe('main m:\n  children:\n    a:\n      size: 10, auto\n');
   });
 });

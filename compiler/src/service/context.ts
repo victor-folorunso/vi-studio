@@ -9,7 +9,8 @@ import type { DocState } from './document';
 import { logicalEnd, rangeTokens, scan, type SToken } from './scan';
 import { loc } from './util';
 
-export type BlockKind = 'container' | 'function' | 'control' | 'modify' | 'config' | 'splash' | 'screens' | 'configBlock';
+/** `children` is a `children:` block (one child per line); `event` an `on_…:` block of actions. */
+export type BlockKind = 'container' | 'function' | 'control' | 'modify' | 'config' | 'splash' | 'screens' | 'configBlock' | 'children' | 'event';
 
 export interface Block {
   kind: BlockKind;
@@ -34,8 +35,6 @@ export type ContextKind =
   | 'expr'
   | 'member'
   | 'shade'
-  | 'eventKey'
-  | 'styleKey'
   | 'operator'
   | 'newName'
   | 'mainName'
@@ -52,7 +51,7 @@ export interface CursorContext {
   /** value: the attribute (or config/splash/style key). */
   attr?: string;
   /** value: where the attribute line is. */
-  attrIn?: 'container' | 'modify' | 'function' | 'config' | 'splash' | 'style' | 'event_listeners';
+  attrIn?: 'container' | 'modify' | 'function' | 'config' | 'splash';
   /** value: tokens after the colon, before the cursor. */
   valueTokens?: SToken[];
   /** member: the object expression's tokens (before the dot). */
@@ -69,8 +68,7 @@ export interface CursorContext {
   tokens: SToken[];
 }
 
-const NAME_KW = new Set(['event_listeners', 'all', 'range']);
-const isNameTok = (t: SToken | undefined): boolean => !!t && (t.type === 'ident' || (t.type === 'keyword' && NAME_KW.has(t.text)));
+const isNameTok = (t: SToken | undefined): boolean => !!t && t.type === 'ident';
 const VALUE_END = new Set(['ident', 'number', 'string', 'path']);
 
 function indentOf(s: string): number {
@@ -118,12 +116,18 @@ function classify(toks: SToken[], parent: Block | null, line: number, indent: nu
   }
   const name = t0.text;
   if (!parent) return { ...base, kind: name === 'config' && toks.length === 2 ? 'config' : 'container', name };
+  const header = toks.length === 2 && toks[1].text === ':';
   switch (parent.kind) {
     case 'container':
+      if (header && name === 'children') return { ...base, kind: 'children', name };
+      if (header && name.startsWith('on_')) return { ...base, kind: 'event', name };
+      return { ...base, kind: 'container', name };
+    case 'children':
       return { ...base, kind: 'container', name };
     case 'function':
     case 'control':
     case 'modify':
+    case 'event':
       return { ...base, kind: 'modify', name, target: [name] };
     case 'config':
       return { ...base, kind: name === 'splash' ? 'splash' : name === 'screens' ? 'screens' : 'configBlock', name };
@@ -235,6 +239,8 @@ function classifyTokens(toks: SToken[], prefix: string, range: Loc, blocks: Bloc
         return ctx('attrName');
       case 'screens':
         return ctx('newName');
+      case 'children':
+        return ctx('value', { attr: 'children', attrIn: 'container', valueTokens: [] });
       default:
         return ctx('statement');
     }
@@ -301,16 +307,6 @@ function classifyTokens(toks: SToken[], prefix: string, range: Loc, blocks: Bloc
       if (stack.length === 1 && open.text === '[' && innermost === 2) {
         if (attr === 'children') {
           if (atElementStart) return ctx('value', { attr, attrIn, valueTokens });
-        }
-        if (attr === 'event_listeners') {
-          if (atElementStart) return ctx('eventKey', { attr, attrIn });
-          const kv = elementKv(sinceOpen);
-          if (kv) return ctx('value', { attr: kv, attrIn: 'event_listeners', valueTokens: kv ? sinceOpen.slice(sinceOpen.findIndex((x) => x.text === ':') + 1) : [] });
-        }
-        if (attr === 'text_content_style') {
-          if (atElementStart) return ctx('styleKey', { attr, attrIn });
-          const kv = elementKv(sinceOpen);
-          if (kv) return ctx('value', { attr: kv, attrIn: 'style', valueTokens: [] });
         }
       }
       return ctx('expr', { attr, attrIn, inCall: inCall || undefined });

@@ -65,6 +65,8 @@ export interface CompletionItem {
   /** Text to insert. May contain Monaco snippet syntax ($1, ${1:name}) when isSnippet. */
   insertText: string;
   isSnippet?: boolean;
+  /** Text the editor matches what you typed against (default: label). */
+  filterText?: string;
   /** One-line type/signature shown on the right, e.g. "number | max" or "(item) → container". */
   detail?: string;
   /** Markdown documentation shown in the side panel. */

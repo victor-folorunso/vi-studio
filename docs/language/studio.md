@@ -4,20 +4,20 @@ What you can do in Vi Studio besides typing code. The Learn lessons take these s
 
 ## Projects and templates
 
-A Vi project is a folder. Its app starts in **main.vi**; everything else is in files that
-main.vi imports.
+A Vi project is a folder. Its code lives in **src/**: the app starts in **src/main.vi**, and
+every file in `src/` sees every other file's names (no imports). Pictures and sounds go in **assets/**.
 
 - **File → New Project…** asks for a name, a place and a template, then creates the folder
   and opens it.
 - Opened an **empty folder**? The Explorer shows **Create blank project**. One click writes a
-  small app into the folder and opens main.vi. Under it, **or start from a template…** offers
+  small app into the folder and opens src/main.vi. Under it, **or start from a template…** offers
   the other templates. (A folder that already has .vi files is left alone.)
 
 The templates are small, finished apps you can learn from and change:
 
 | Template | What it is |
 |---|---|
-| Blank | One welcome card: main.vi and config.vi, nothing else. |
+| Blank | One welcome card: src/main.vi and src/config.vi, nothing else. |
 | Counter | A tally with a goal, a progress bar and round buttons. |
 | To-do | Tasks you add, tick off and delete, with an empty state. |
 | Tic-tac-toe | Two players, a 3×3 board and a running score. |
@@ -26,15 +26,17 @@ The templates are small, finished apps you can learn from and change:
 Every template is laid out the same way, so you always know where to look:
 
 ```
-main.vi         the main screen; imports the rest
-config.vi       app name, version, icon, splash screen
-theme.vi        the colours
-tasks.vi        the data and the functions that change it (game.vi, world.vi … in others)
-components/     one file per piece of the screen
-assets/         icon.png and splash.png
+README.md
+assets/           icon.png and splash.png (and your pictures and sounds)
+src/
+  main.vi         the main screen: puts the pieces together
+  config.vi       app name, version, icon, splash screen
+  theme.vi        the colours
+  tasks.vi        the data and the functions that change it (game.vi, world.vi … in others)
+  components/     one file per piece of the screen
 ```
 
-The lesson **Imports: one app, many files** explains how the files find each other.
+The lesson **Files and projects** explains how the files see each other.
 
 ## Inspect: from the phone to the code
 
@@ -42,7 +44,7 @@ Turn on **Inspect** with the target icon in the preview's header. Then:
 
 - **Hover** the phone: the container under the pointer gets an outline and its name.
 - **Click** it: its code opens in the editor, with the container selected.
-- Some containers are drawn several times, like each row of a list made with `repeat_by`.
+- Some containers are drawn several times, like each row of a list made with `repeat`.
   Studio then says it is **one container shown N times**: editing its code changes every copy.
   **Show where it's created** jumps to the place that makes the copies.
 
@@ -55,7 +57,7 @@ Next to Inspect is **Move**. With it on:
 - **Hover** to pick a container.
 - **Press and drag** it to its new place: before or after another container, or inside one.
   A line or a highlight shows where it will land.
-- Let go, and Studio changes the `children: [...]` lists in your code to match. There are no
+- Let go, and Studio changes the `children:` lists in your code to match. There are no
   coordinates: the container simply moves to another place in the list.
 - **Ctrl+Z** puts it back.
 
@@ -66,10 +68,21 @@ attributes for you:
 
 - **Open code** jumps to the container; **Where it's used** jumps to the `children` list that shows it.
 
-- **Alignment**: two 3 × 3 grids, one for `align_children` (where its children sit) and one for
-  `align_self` (where it sits in its parent). Click a square: top-left, centre, bottom-right…
-- **Direction**: children in a row or a column (`children_direction`).
-- **Gap, padding and margin**: picked from a fixed scale, so spacing stays even across the app.
+- **Children sit**: a 3 × 3 grid for the spot in `arrange` (where its children sit).
+  **Sits in parent**: the same for `place` (pinned to a spot of its parent). Click a square:
+  top-left, centre, bottom-right…; click it again to clear it.
+- **Direction**: children in a row or a column (`arrange: row` / `column`).
+- **Gap, padding and margin**: `space_between`, `space_inside` and `space_around`, picked from a
+  fixed scale, so spacing stays even across the app.
+
+## Move out and Move in
+
+Right-click a container's name in the editor, or press **Ctrl+.** on it:
+
+- **Move 'x' out** turns a container written inside `children:` into its own block, right after the
+  one it was in, and leaves its name in the list. Do this when a second place needs it.
+- **Nest 'x' inside 'y'** (Move in) does the reverse for a container that only one parent shows.
+- **Move 'x' to …vi** puts it in a file of its own in `src/`, named after the container that uses it.
 
 The code changes as you click, and the phone follows.
 
@@ -85,9 +98,9 @@ When the app is ready for a real phone or a store, use **Run → Build for Andro
    when asked. Store builds for iOS also need an Apple Developer account. When it is done, the
    download link shows in the terminal and on expo.dev.
 
-Studio reads the app's details from `config:` (in config.vi):
+Studio reads the app's details from `config:` (in src/config.vi):
 
-- `app_name:` and `icon:` and the `splash:` block, as usual.
+- `name:` and `icon:` and the `splash:` block, as usual.
 - `id:` the store id, like `com.yourname.tasks`. Made from the app name when missing, but set it
   before your first store build and **never change it after publishing**.
 - `version:` like `"1.2.0"`. Build numbers are counted up automatically.

@@ -1,16 +1,18 @@
 /**
  * Layout edits from the phone preview: drag a container to a new place and the code follows.
  *
- * A drag never writes coordinates. It only changes which `children: [...]` list a container is
- * in, and where in that list:
+ * A drag never writes coordinates. It only changes which `children:` list a container is in, and
+ * where in that list (an indented block, one name per line, or the older `[a, b]`):
  *
  *   before / after  put it next to `target` (in target's parent's list; may be the same list)
  *   inside          append it to `target`'s own children (a `children:` line is added if needed)
  *
  *   main app:                        main app:
- *     children: [header, body]   →     children: [body, header]      (header dragged after body)
+ *     children:                        children:
+ *       header                   →       body
+ *       body                             header      (header dragged after body)
  *
- * Edits stay in one file. Moving between files, out of items made by `repeat_by`, or into a
+ * Edits stay in one file. Moving between files, out of copies made by `repeat`, or into a
  * control that can't hold children (text, icon, input…) is refused with a plain message.
  */
 import { tokenize } from '../lexer';
@@ -80,12 +82,15 @@ interface ChildList {
   items: string[];
   names: Array<string | null>;
   multiline: boolean;
+  /** `children:` followed by an indented block (the new form), not a `[...]` list. */
+  block: boolean;
   /** Indent of the `children:` line and of its items when the list spans lines. */
   indent: string;
   itemIndent: string;
 }
 
-const LEAF_TYPES = new Set(['input', 'icon', 'search_bar', 'search', 'image']);
+/** Attributes that make a container show one thing (text, a field, an icon…), so it holds no children. */
+const LEAF_ATTRS = new Set(['text', 'input', 'search', 'icon', 'button']);
 
 export function moveContainer(source: string, req: MoveRequest): MoveResult {
   let program: Program;
@@ -106,16 +111,19 @@ export function moveContainer(source: string, req: MoveRequest): MoveResult {
     const v = attr.value;
     const elements = v.kind === 'array' && !v.isRange ? v.elements : v.kind === 'var' || v.kind === 'call' ? [v] : null;
     if (!elements) return 'not-a-list';
-    const start = off(v.loc.line, v.loc.col);
-    const end = off(v.loc.endLine, v.loc.endCol);
     const indent = indentOfLine(attr.loc.line);
     const first = elements[0];
+    const block = v.kind === 'array' && v.loc.line > attr.loc.line;
+    // a block is replaced from the end of the `children:` line, so its items can be rewritten one per line
+    const start = block ? off(attr.loc.line, lineText(attr.loc.line).length + 1) : off(v.loc.line, v.loc.col);
+    const end = off(v.loc.endLine, v.loc.endCol);
     const multiline = v.loc.endLine > v.loc.line;
-    const itemIndent = multiline && first && first.loc.line > v.loc.line ? indentOfLine(first.loc.line) : indent + '  ';
+    const itemIndent = block ? indentOfLine(v.loc.line) : multiline && first && first.loc.line > v.loc.line ? indentOfLine(first.loc.line) : indent + '  ';
     return {
       attr,
       start,
       end,
+      block,
       items: elements.map((e) => source.slice(off(e.loc.line, e.loc.col), off(e.loc.endLine, e.loc.endCol))),
       names: elements.map(elementName),
       multiline,
@@ -123,15 +131,18 @@ export function moveContainer(source: string, req: MoveRequest): MoveResult {
       itemIndent,
     };
   };
+  const nl = source.includes('\r\n') ? '\r\n' : '\n';
   const render = (l: ChildList, items: string[]) =>
-    l.multiline && items.length
+    l.block
+      ? items.length ? items.map((t) => `${nl}${l.itemIndent}${t}`).join('') : ' []'
+      : l.multiline && items.length
       ? `[\n${items.map((t) => l.itemIndent + t).join(',\n')}\n${l.indent}]`
       : `[${items.join(', ')}]`;
 
   const fromDef = defs.get(req.from);
   if (!fromDef) return { ok: false, error: `'${req.from}' isn't defined in this file.` };
   const fromList = listOf(fromDef);
-  if (!fromList || fromList === 'not-a-list') return { ok: false, error: `'${req.from}' doesn't list its children as [a, b, c], so it can't be rearranged by dragging.` };
+  if (!fromList || fromList === 'not-a-list') return { ok: false, error: `'${req.from}' doesn't list its children by name, so it can't be rearranged by dragging.` };
   const at = fromList.names.indexOf(req.child);
   if (at < 0) return { ok: false, error: `'${req.child}' isn't in the children of '${req.from}'.` };
   const moving = fromList.items[at];
@@ -155,10 +166,8 @@ export function moveContainer(source: string, req: MoveRequest): MoveResult {
   const destDef = defs.get(destName);
   if (!destDef) return { ok: false, error: `'${destName}' isn't defined in this file. Moving between files isn't supported yet.` };
   if (req.where === 'inside') {
-    const type = destDef.attributes.find((a) => a.name === 'type')?.value;
-    const typeName = type?.kind === 'var' ? type.name : type?.kind === 'literal' ? String(type.value) : '';
-    if (LEAF_TYPES.has(typeName) || destDef.attributes.some((a) => a.name === 'text_content'))
-      return { ok: false, error: `'${destName}' shows ${typeName || 'text'}, so it can't hold other containers.` };
+    const leaf = destDef.attributes.find((a) => LEAF_ATTRS.has(a.name))?.name;
+    if (leaf) return { ok: false, error: `'${destName}' shows ${leaf === 'text' ? 'text' : `an ${leaf}`.replace('an button', 'a button').replace('an search', 'a search field')}, so it can't hold other containers.` };
     if (destName === req.from) destIndex = 'end';
   }
 
@@ -178,7 +187,7 @@ export function moveContainer(source: string, req: MoveRequest): MoveResult {
     const rest = fromList.items.filter((_, i) => i !== at);
     edits.push({ start: fromList.start, end: fromList.end, text: render(fromList, rest) });
     const destList = listOf(destDef);
-    if (destList === 'not-a-list') return { ok: false, error: `'${destName}' doesn't list its children as [a, b, c].` };
+    if (destList === 'not-a-list') return { ok: false, error: `'${destName}' doesn't list its children by name.` };
     if (destList) {
       if (destList.names.includes(req.child)) return { ok: false, error: `'${destName}' already shows '${req.child}'.` };
       const items = [...destList.items];
@@ -189,9 +198,8 @@ export function moveContainer(source: string, req: MoveRequest): MoveResult {
       const last = destDef.attributes[destDef.attributes.length - 1];
       if (!last) return { ok: false, error: `'${destName}' has no attributes to place children after.` };
       const indent = indentOfLine(last.loc.line);
-      const eol = off(last.loc.line, lineText(last.loc.line).length + 1);
-      const nl = source.includes('\r\n') ? '\r\n' : '\n';
-      edits.push({ start: eol, end: eol, text: `${nl}${indent}children: [${moving}]` });
+      const eol = off(last.loc.endLine, lineText(last.loc.endLine).length + 1);
+      edits.push({ start: eol, end: eol, text: `${nl}${indent}children:${nl}${indent}  ${moving}` });
     }
   }
 
@@ -209,7 +217,7 @@ export function snapSpacing(n: number): number {
   return SPACING_STEPS.reduce((best, s) => (Math.abs(s - n) < Math.abs(best - n) ? s : best), 0);
 }
 
-/** The container's attributes as source text (last line wins), e.g. { margin: '8', align_children: 'center' }. */
+/** The container's attributes as source text (last line wins), e.g. { space_around: '8', arrange: 'center' }. */
 export function containerAttributes(source: string, name: string): Record<string, string> | null {
   let program: Program;
   try {

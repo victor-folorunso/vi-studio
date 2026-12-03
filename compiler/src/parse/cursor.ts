@@ -14,12 +14,9 @@ export function span(a: Loc, b: Loc): Loc {
 
 const LAYOUT: ReadonlySet<TokenType> = new Set<TokenType>(['newline', 'indent', 'dedent', 'eof']);
 
-/** Keywords that may also be used as a name (attribute, kvpair key, value). */
-export const NAME_KEYWORDS: ReadonlySet<string> = new Set(['event_listeners', 'all', 'range']);
-
-/** True for an identifier, or a keyword usable as a name (`event_listeners: […]`). */
+/** True for a name (an identifier). */
 export function isName(t: Token): boolean {
-  return t.type === 'identifier' || (t.type === 'keyword' && NAME_KEYWORDS.has(t.value as string));
+  return t.type === 'identifier';
 }
 
 function short(s: string): string {

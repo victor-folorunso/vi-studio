@@ -1,0 +1,37 @@
+<# Title, how much is done, and a bar that fills up #>
+header:
+  size: max, auto
+  space_between: 6
+  children:
+    eyebrow
+    title
+    summary_line
+    bar
+
+  eyebrow:
+    text: "TODAY"
+    text_style: 13, bold, violet
+
+  title:
+    text: "My tasks"
+    text_style: 32, bold, ink
+
+  summary_line:
+    text: summary()
+    text_style: 15, muted
+
+  bar:
+    size: max, auto
+    arrange: row
+    shape: rounded
+    color: track
+    space_around: top 8
+    children:
+      bar_fill
+
+    <# Its space_inside makes the bar 6 points tall #>
+    bar_fill:
+      size: progress(), auto
+      space_inside: 3
+      color: violet
+      shape: rounded

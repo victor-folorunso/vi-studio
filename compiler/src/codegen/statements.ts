@@ -56,6 +56,25 @@ export function writeFunction(g: Gen, w: Writer, fn: FnInfo, outer: Scope | null
   w.line('}');
 }
 
+/**
+ * An action (statements written as an event's value) -> `() => { … }`, `async` when it waits.
+ * One short statement stays on one line.
+ */
+export function genAction(g: Gen, body: Stmt[], c: ExprCtx): string {
+  const scope = new Scope(c.scope, c.scope?.fn ?? null);
+  const { pending, hoisted } = declareLocals(g, scope, body);
+  const w = new Writer(1);
+  writeHoisted(w, hoisted);
+  writeStmts(g, w, body, { ...c, scope, inAsync: true }, pending, true);
+  const lines = w.lines;
+  const isAsync = lines.some((l) => /\bawait\b/.test(l));
+  const head = `${isAsync ? 'async ' : ''}() => {`;
+  if (lines.length === 0) return '() => {}';
+  if (lines.length === 1 && lines[0]!.length < 70) return `${head} ${lines[0]!.trim()} }`;
+  // Lines are written one level in; the entry writer adds the outer indentation.
+  return [head, ...lines, '}'].join('\n');
+}
+
 function assignsTo(body: Stmt[], name: string): boolean {
   let found = false;
   eachStmt(body, (s) => {

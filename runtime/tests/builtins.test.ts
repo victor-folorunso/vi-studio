@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { add, get, indexOf, length, random, range, remove, screen, setScreenEnv, str } from '../src/builtins';
+import { add, get, indexOf, isEmpty, random, range, remove, screen, setScreenEnv, str } from '../src/builtins';
 import { ref } from '../src/refs';
 
 describe('str', () => {
@@ -19,7 +19,7 @@ describe('lists', () => {
     const t = { id: 1 };
     const items: unknown[] = [t];
     add(items, { id: 2 });
-    expect(length(items)).toBe(2);
+    expect(get(items, 'count')).toBe(2);
     expect(indexOf(items, { id: 2 })).toBe(1); // structural match
     remove(items, t);
     expect(items).toEqual([{ id: 2 }]);
@@ -28,8 +28,6 @@ describe('lists', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(() => add(undefined as never, 1)).not.toThrow();
     expect(indexOf(null as never, 1)).toBe(-1);
-    expect(length(undefined)).toBe(0);
-    expect(length('abc')).toBe(3);
   });
 });
 
@@ -52,7 +50,7 @@ describe('get', () => {
   it('reads objects and is null-safe', () => {
     expect(get({ name: 'a' }, 'name')).toBe('a');
     expect(get(undefined, 'name')).toBeUndefined();
-    expect(get([1, 2], 'length')).toBe(2);
+    expect(get([1, 2], 'count')).toBe(2);
   });
   it('reads Ref attributes', () => {
     expect(get(ref('nothing_here'), 'text_content')).toBeUndefined();
@@ -68,5 +66,12 @@ describe('screen', () => {
     expect(screen('desktop')).toBe(true);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(screen('watch')).toBe(false);
+  });
+});
+
+describe('isEmpty', () => {
+  it('no value, "", [] and {} are empty; 0, false and text are not', () => {
+    for (const v of [null, undefined, '', [], {}]) expect(isEmpty(v)).toBe(true);
+    for (const v of [0, false, 'a', [0], { a: 1 }]) expect(isEmpty(v)).toBe(false);
   });
 });

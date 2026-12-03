@@ -18,7 +18,7 @@ function increment_counter() {
 // ── Containers ───────────────────────
 function Main_screen() {
   return (
-    <Box name="main_screen" attrs={() => ({ color: 'white', height: 'max', width: 'max' })}>
+    <Box name="main_screen" attrs={() => ({ color: 'white', size: 'max' })}>
       <Header />
       <Body />
     </Box>
@@ -30,10 +30,9 @@ function Header() {
     <Box
       name="header"
       attrs={() => ({
-        height: 12,
-        width: 'max',
+        size: ['max', 8],
         color: vi.shade('purple', 300),
-        align_children: 'center',
+        arrange: 'center',
       })}
     >
       <Header_text />
@@ -46,9 +45,8 @@ function Header_text() {
     <Box
       name="header_text"
       attrs={() => ({
-        text_content: 'Simple Counter App',
-        text_font: 'bold',
-        text_font_size: 16,
+        text: 'Simple Counter App',
+        text_style: [16, 'bold'],
       })}
     />
   );
@@ -56,7 +54,7 @@ function Header_text() {
 
 function Body() {
   return (
-    <Box name="body" attrs={() => ({ height: 'max', width: 'max' })}>
+    <Box name="body" attrs={() => ({ size: 'max', arrange: 'center' })}>
       <Counter />
       <Fab />
     </Box>
@@ -68,13 +66,11 @@ function Counter() {
     <Box
       name="counter"
       attrs={() => ({
-        width: 30,
-        height: 30,
-        align_self: 'center',
-        align_children: 'center',
-        text_content: `${vi.str(S.current_index)}`,
-        color: vi.shade('purple', 300),
-        shape: 'sqircle',
+        size: 30,
+        arrange: 'center',
+        text: `${vi.str(S.current_index)}`,
+        color: vi.shade('purple', 600),
+        shape: 'rounded',
       })}
     />
   );
@@ -85,12 +81,11 @@ function Fab() {
     <Box
       name="fab"
       attrs={() => ({
-        width: 15,
-        height: 15,
+        size: 15,
         shape: 'circle',
         color: 'blue',
-        align_self: ['bottom', 'right'],
-        align_children: 'center',
+        place: ['bottom', 'right'],
+        arrange: 'center',
       })}
     >
       <Icon_container />
@@ -103,10 +98,10 @@ function Icon_container() {
     <Box
       name="icon_container"
       attrs={() => ({
-        type: 'icon',
         icon: 'plus',
-        color: 'white',
-        on_click: () => increment_counter(),
+        text_style: 'white',
+        spoken: 'Add one',
+        on_tap: () => increment_counter(),
       })}
     />
   );

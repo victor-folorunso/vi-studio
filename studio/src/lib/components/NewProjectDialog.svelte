@@ -80,7 +80,7 @@
         {/each}
       </div>
       {#if !isTauri}<small class="err">Creating projects needs the desktop app.</small>{/if}
-      <small class="hint">Every template is split into files the way the lessons teach: settings in config.vi, the app in main.vi, its pieces in their own files.</small>
+      <small class="hint">Every template is split into files the way the lessons teach: everything in src/: settings in config.vi, the app in main.vi, its pieces in their own files. Every file sees the others, so nothing needs importing.</small>
       <div class="actions">
         <button type="button" class="btn" onclick={() => (flags.newProject = false)}>Cancel</button>
         <button type="submit" class="btn primary" disabled={!!nameError || !parent || busy || !isTauri}>Create</button>

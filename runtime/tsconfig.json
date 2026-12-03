@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["tests/**/*.ts", "src/store.ts", "src/refs.ts", "src/builtins.ts", "src/attrs/**/*.ts", "src/icons.ts", "src/collide.ts"]
+  "include": ["tests/**/*.ts", "src/store.ts", "src/refs.ts", "src/builtins.ts", "src/attrs/**/*.ts", "src/icons.ts", "src/collide.ts", "src/core.ts", "src/dates.ts", "src/look.ts", "src/values.ts", "src/kept.ts", "src/net.ts", "src/a11y.ts"]
 }

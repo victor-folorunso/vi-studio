@@ -3,7 +3,7 @@
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  BackHandler, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions,
+  Animated, BackHandler, Easing, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions,
   type ImageSourcePropType,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,11 +15,17 @@ import { clearPrinted, onPrint, printed, setScreenEnv, str } from './builtins';
 import { frameInsets, postToStudio, startInspector } from './inspect';
 import { isDark, useEdgeTints } from './edges';
 import { commit, getVersion, subscribe, warnOnce } from './store';
-import { setNavigator } from './vi';
+import { setNavigator, type Transition } from './vi';
+import { normalize } from './attrs/aliases';
+import { addFx } from './game';
+import { OverlayHost } from './layers';
+import { PhoneHost } from './phone';
+import { onStorageReady, storageReady } from './storage';
 
 export interface ViAppProps {
   main: React.ComponentType;
-  screens: Record<string, React.ComponentType>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  screens: Record<string, React.ComponentType<any>>;
   config?: object;
   /** The main function, run once when the app starts (a file may have both). */
   start?: () => unknown;
@@ -61,9 +67,43 @@ export function ViApp(props: ViAppProps): React.JSX.Element {
   );
 }
 
-function Root({ main, screens, config, start }: ViAppProps) {
+/** Saved and secret variables are read before the first screen is drawn (no flash of the starting values). */
+function useStorage(): boolean {
+  const [ready, setReady] = useState(storageReady);
+  useEffect(() => (ready ? undefined : onStorageReady(() => setReady(true))), [ready]);
+  return ready;
+}
+
+/** shake(screen, …) and flash(screen, …): the whole screen moves or flashes. */
+function useScreenFx(): { shake: Animated.Value; flash: { color: string; v: Animated.Value } | null } {
+  const shake = useRef(new Animated.Value(0)).current;
+  const [flash, setFlash] = useState<{ color: string; v: Animated.Value } | null>(null);
+  useEffect(() => addFx('screen', 'screen', {
+    shake: (seconds) => {
+      const n = Math.max(2, Math.round(seconds / 0.05));
+      Animated.sequence(Array.from({ length: n }, (_, i) =>
+        Animated.timing(shake, { toValue: i === n - 1 ? 0 : (i % 2 ? -1 : 1) * 10 * (1 - i / n), duration: 50, useNativeDriver: Platform.OS !== 'web' }),
+      )).start();
+    },
+    flash: (color) => {
+      const v = new Animated.Value(0.8);
+      setFlash({ color: toColor(color) ?? '#FFFFFF', v });
+      Animated.timing(v, { toValue: 0, duration: 300, useNativeDriver: Platform.OS !== 'web' }).start(() => setFlash(null));
+    },
+  }), [shake]);
+  return { shake, flash };
+}
+
+function Root(props: ViAppProps) {
+  const ready = useStorage();
+  if (!ready) return <View style={styles.root} />;
+  return <Ready {...props} />;
+}
+
+function Ready({ main, screens, config, start }: ViAppProps) {
   useSyncExternalStore(subscribe, getVersion, getVersion);
   useStart(start);
+  const fx = useScreenFx();
   const { width, height } = useWindowDimensions();
   const insets = useInsets();
   const [tints, EdgeReports] = useEdgeTints();
@@ -74,15 +114,25 @@ function Root({ main, screens, config, start }: ViAppProps) {
   const cfg = (config ?? {}) as Record<string, unknown>;
   setScreenEnv(width, cfg.screens as Record<string, unknown> | undefined);
 
-  // screen stack: [] = the main container
-  const [stack, setStack] = useState<string[]>([]);
+  // screen stack: [] = the main container. Each screen remembers the values it was given.
+  const [stack, setStack] = useState<Array<{ name: string; props?: object; key: number }>>([]);
   const depth = useRef(0);
   depth.current = stack.length;
+  const keys = useRef(0);
+  // go_to(x, slide | fade | none): the new screen slides in from the right, fades in, or just appears.
+  const enter = useRef(new Animated.Value(1)).current;
+  const [how, setHow] = useState<Transition>('none');
   useEffect(() => {
     setNavigator({
-      push: (s) => {
-        if (screens?.[s]) setStack((st) => [...st, s]);
-        else warnOnce(`screen:${s}`, `go_to(${s}): there is no screen called "${s}"`);
+      push: (s, t, props) => {
+        if (!screens?.[s]) {
+          warnOnce(`screen:${s}`, `go_to(${s}): there is no screen called "${s}"`);
+          return;
+        }
+        setHow(t);
+        enter.setValue(t === 'none' ? 1 : 0);
+        setStack((st) => [...st, { name: s, props, key: ++keys.current }]);
+        if (t !== 'none') Animated.timing(enter, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
       },
       pop: () => setStack((st) => st.slice(0, -1)),
     });
@@ -95,7 +145,12 @@ function Root({ main, screens, config, start }: ViAppProps) {
   }, [screens]);
 
   const top = stack[stack.length - 1];
-  const Screen = (top && screens?.[top]) || main;
+  const Screen = (top && screens?.[top.name]) || main;
+  const motion = how === 'fade'
+    ? { opacity: enter }
+    : how === 'slide'
+      ? { transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] }
+      : null;
   const frame: Frame = {
     w: width - insets.left - insets.right,
     h: height - insets.top - insets.bottom,
@@ -107,17 +162,22 @@ function Root({ main, screens, config, start }: ViAppProps) {
   // but those strips take the colour of what touches them, so a coloured header runs up into the notch.
   return (
     <View style={[styles.root, { backgroundColor: bottomTint, paddingLeft: insets.left, paddingRight: insets.right }]}>
-      <StatusBar barStyle={isDark(topTint) ? 'light-content' : 'dark-content'} backgroundColor={topTint} translucent />
+      <StatusBar barStyle={isDark(topTint) ? 'light-content' : 'dark-content'} {...({ backgroundColor: topTint, translucent: true } as object)} />
       <View style={{ height: insets.top, backgroundColor: topTint, marginLeft: -insets.left, marginRight: -insets.right }} />
       {/* overflow hidden: things placed outside the screen (a game's gates waiting off to the right) are cut off, never scrolled to */}
       <KeyboardAvoidingView style={[styles.fill, { backgroundColor: '#FFFFFF', overflow: 'hidden' }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <EdgeReports>
           <FrameCtx.Provider value={frame}>
-            <Screen key={top ?? '<main>'} />
+            <Animated.View style={[styles.fill, top ? motion : null, { transform: [{ translateX: fx.shake }] }]}>
+              <Screen key={top ? top.key : '<main>'} {...(top?.props ?? {})} />
+            </Animated.View>
           </FrameCtx.Provider>
         </EdgeReports>
       </KeyboardAvoidingView>
       <View style={{ height: insets.bottom }} />
+      <OverlayHost />
+      {fx.flash && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fx.flash.color, opacity: fx.flash.v }]} />}
+      <PhoneHost />
       <Splash splash={cfg.splash} />
     </View>
   );
@@ -144,7 +204,7 @@ function ConsoleScreen({ run }: ViConsoleProps) {
   const [lines, setLines] = useState<string[]>(() => [...printed]);
   const [status, setStatus] = useState<'running' | 'done' | 'error'>('running');
   const [error, setError] = useState<string | null>(null);
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<{ scrollToEnd(o?: { animated?: boolean }): void } | null>(null);
   const runs = useRef(0);
 
   const start = () => {
@@ -183,7 +243,7 @@ function ConsoleScreen({ run }: ViConsoleProps) {
         </Text>
         <Text style={styles.consoleRun} onPress={start}>↻ Run again</Text>
       </View>
-      <ScrollView ref={scroller} style={styles.fill} contentContainerStyle={styles.consoleBody}
+      <ScrollView ref={scroller as never} style={styles.fill} contentContainerStyle={styles.consoleBody}
         onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
         {lines.length === 0 && status !== 'running' && !error && <Text style={styles.consoleMuted}>(nothing was printed: use print(value))</Text>}
         {lines.map((l, i) => <Text key={i} selectable style={styles.consoleLine}>{l}</Text>)}
@@ -196,10 +256,10 @@ function ConsoleScreen({ run }: ViConsoleProps) {
 const source = (v: unknown): ImageSourcePropType | undefined =>
   typeof v === 'number' ? v : typeof v === 'string' && /^https?:/.test(v) ? { uri: v } : undefined;
 
-/** config.splash: { color, text_content, duration (s, default 2), logo, image } */
+/** config.splash: { color, text, time (seconds, default 2), logo, image }. */
 function Splash({ splash }: { splash: unknown }) {
-  const s = (splash && typeof splash === 'object' ? splash : null) as Record<string, unknown> | null;
-  const seconds = Number(s?.duration ?? 2);
+  const s = (splash && typeof splash === 'object' ? normalize(splash as Record<string, unknown>) : null) as Record<string, unknown> | null;
+  const seconds = Number(s?.time ?? 2);
   const [shown, setShown] = useState(!!s);
   useEffect(() => {
     if (!s) return;

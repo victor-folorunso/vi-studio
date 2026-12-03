@@ -1,5 +1,6 @@
 // Colours: named colours, Material-style shades (blue[600]) and rgb().
 
+import { colorOf } from '../look';
 import { warnOnce } from '../store';
 import { COLOR_ALIASES, COLOR_PALETTE, COLOR_SHADES } from './palette';
 
@@ -50,6 +51,9 @@ export function toColor(value: unknown): string | undefined {
     const pal = palette(s);
     if (pal) return pal[500];
     if (EXTRA[s.toLowerCase()]) return EXTRA[s.toLowerCase()];
+    // a colour from the theme in use (themes: light: background: white)
+    const themed = colorOf(s);
+    if (themed !== undefined && themed !== value) return toColor(themed);
   }
   warnOnce(`color:${String(value)}`, `"${String(value)}" is not a colour; ignoring it`);
   return undefined;

@@ -174,6 +174,11 @@ export function scan(source: string, linesIn?: string[]): Scan {
         }
         continue;
       }
+      if (c === 35) {
+        tokens.push({ type: 'comment', text: text.slice(i), line: ln, col, endLine: ln, endCol: n + 1, depth });
+        i = n;
+        continue;
+      }
       if (isDigit(c)) {
         let j = i;
         while (j < n && isDigit(text.charCodeAt(j))) j++;
@@ -212,8 +217,8 @@ export function scan(source: string, linesIn?: string[]): Scan {
         }
         continue;
       }
-      if (c === 92) {
-        let j = i;
+      if (c === 92 || c === 64) {
+        let j = i + 1;
         while (j < n && isPathChar(text.charCodeAt(j))) j++;
         tokens.push({ type: 'path', text: text.slice(i, j), line: ln, col, endLine: ln, endCol: j + 1, depth });
         i = j;
