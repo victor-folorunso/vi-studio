@@ -219,6 +219,9 @@ fn copy_template(src: &Path, dest: &Path, name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The folders of a template that make up a project.
+const TEMPLATE_PARTS: [&str; 2] = ["src", "assets"];
+
 /// Write a new project into `dir`: the template's files (src/main.vi, src/config.vi, …), the default
 /// icon and splash logo, `.gitignore` and `README.md`. Never overwrites a file.
 fn write_project(templates: &Path, dir: &Path, name: &str, template: Option<&str>) -> Result<(), String> {
@@ -227,7 +230,14 @@ fn write_project(templates: &Path, dir: &Path, name: &str, template: Option<&str
     if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') || !src.join("src").join("main.vi").is_file() {
         return Err(format!("Unknown template: {id}"));
     }
-    copy_template(&src, dir, name)?;
+    // Only a template's src/ and assets/ are copied. Installing over an older version can leave its
+    // files beside them (an old main.vi and config.vi at the template's top level, in the 2026 style),
+    // and those must never reach a new project.
+    for part in TEMPLATE_PARTS {
+        if src.join(part).is_dir() {
+            copy_template(&src.join(part), &dir.join(part), name)?;
+        }
+    }
     fs::create_dir_all(dir.join("assets")).map_err(|e| e.to_string())?;
     for (file, bytes) in DEFAULT_ASSETS {
         let p = dir.join("assets").join(file);
@@ -496,6 +506,23 @@ mod tests {
         assert!(write_project(&repo_templates(), &blank, "x", Some("../counter")).is_err());
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&blank);
+    }
+
+    #[test]
+    fn leftovers_of_an_older_install_stay_out_of_new_projects() {
+        // An older installer put main.vi and config.vi at the template's top level; installing a
+        // newer version over it leaves them there.
+        let templates = scratch("stale-templates");
+        copy_template(&repo_templates().join("blank"), &templates.join("blank"), "{{app_name}}").unwrap();
+        fs::write(templates.join("blank").join("config.vi"), "config:\n  icon: \\assets\\icon.png\n").unwrap();
+        fs::write(templates.join("blank").join("main.vi"), "main home:\n  text: \"old\"\n").unwrap();
+        let dir = scratch("stale-project");
+        write_project(&templates, &dir, "x", None).unwrap();
+        assert!(!dir.join("config.vi").exists());
+        assert!(!dir.join("main.vi").exists());
+        assert!(fs::read_to_string(dir.join("src").join("config.vi")).unwrap().contains("@icon.png"));
+        let _ = fs::remove_dir_all(&templates);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
