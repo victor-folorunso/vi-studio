@@ -1,5 +1,5 @@
 /** Live preview: Expo dev server status, device frame, and pushing compiled files. */
-import { api, listen, isTauri, type NodeInfo, type PreviewStatus, type LogLine } from '$lib/tauri';
+import { api, listen, isTauri, isWeb, type NodeInfo, type PreviewStatus, type LogLine } from '$lib/tauri';
 import { output } from './console.svelte';
 import { notify } from './ui.svelte';
 import { settings } from './settings.svelte';
@@ -90,12 +90,13 @@ class PreviewStore {
   }
 
   async start() {
-    if (!this.projectDir) {
+    // On the web the preview runs in the browser and needs no project (Try it in a lesson).
+    if (!this.projectDir && !isWeb) {
       notify.warn('Open a project folder first to start the preview.');
       return;
     }
     output.channel = 'preview';
-    await api.previewStart(this.projectDir);
+    await api.previewStart(this.projectDir ?? '');
   }
 
   async stop() {
@@ -119,9 +120,9 @@ class PreviewStore {
 
   async write(files: Record<string, string>) {
     this.lastGood = files;
-    if (!this.running || !this.projectDir) return;
+    if (!this.running || (!this.projectDir && !isWeb)) return;
     try {
-      const written = await api.previewWrite(this.projectDir, files);
+      const written = await api.previewWrite(this.projectDir ?? '', files);
       if (written.length) output.push('preview', 'system', `↻ Updated ${written.join(', ')}`);
     } catch (e) {
       output.push('preview', 'stderr', `Could not write preview files: ${e}`);

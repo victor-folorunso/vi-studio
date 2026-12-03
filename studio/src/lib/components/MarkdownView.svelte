@@ -5,7 +5,8 @@
   import { editor } from '$lib/stores/editor.svelte';
   import { preview } from '$lib/stores/preview.svelte';
   import { notify } from '$lib/stores/ui.svelte';
-  import { clipboardWrite } from '$lib/tauri';
+  import { clipboardWrite, isWeb } from '$lib/tauri';
+  import { layout } from '$lib/stores/layout.svelte';
   import { mount, unmount, tick as settle } from 'svelte';
   import ArrangeDemo from './ArrangeDemo.svelte';
 
@@ -72,8 +73,16 @@
         setTimeout(() => (btn.innerHTML = '<i class="ti ti-copy"></i>Copy'), 1400);
       } else {
         editor.openPlayground(code);
-        // Console programs run right away; apps need the Expo preview.
-        if (!preview.running && snippetKind(code) === 'app') notify.info('Start the preview (F5) to see this snippet on the phone.');
+        if (isWeb) {
+          // The browser preview needs nothing installed: start it, and on a phone show the app.
+          if (snippetKind(code) === 'app') {
+            if (!preview.active) await preview.start();
+            if (layout.mobile) layout.mobileView = 'app';
+          }
+        } else if (!preview.running && snippetKind(code) === 'app') {
+          // Console programs run right away; apps need the Expo preview.
+          notify.info('Start the preview (F5) to see this snippet on the phone.');
+        }
       }
       return;
     }
