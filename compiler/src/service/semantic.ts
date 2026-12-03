@@ -6,6 +6,9 @@ import { lineTokens } from './scan';
 import type { Occ, Sym } from './symbols';
 import { loc } from './util';
 
+/** What a container can be read for besides its attributes: `tabs.page`, `map.tapped`, `map.center`. */
+const READ_ONLY: ReadonlySet<string> = new Set(['page', 'tapped', 'center', 'count']);
+
 type T = SemanticToken['type'];
 type M = NonNullable<SemanticToken['modifiers']>;
 
@@ -42,7 +45,7 @@ function occToken(o: Occ): SemanticToken | null {
     }
     case 'attribute':
       type = o.name.startsWith('on_') ? 'event' : 'attribute';
-      if (!ATTRIBUTE_NAMES.has(o.name) && !o.name.startsWith('on_')) mods.push('unknown');
+      if (!ATTRIBUTE_NAMES.has(o.name) && !READ_ONLY.has(o.name) && !o.name.startsWith('on_')) mods.push('unknown');
       break;
     case 'configKey':
     case 'splashKey':

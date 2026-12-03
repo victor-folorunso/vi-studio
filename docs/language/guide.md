@@ -541,6 +541,25 @@ task_card(task):
   on_tap: task.done = not task.done
 ```
 
+Containers written inside it see the values too, however deep:
+
+```vi
+main home:
+  children:
+    tab("🧳", "Trips")
+    tab("🗺️", "Map")
+
+tab(emoji, label):
+  arrange: row
+  space_between: 6
+  children:
+    tab_icon:
+      text: emoji
+    tab_name:
+      text: label
+      text_style: 12, bold
+```
+
 ## Repeating things
 
 `repeat:` makes copies of a container.
@@ -549,6 +568,7 @@ task_card(task):
   follow the list: add an item and a copy appears.
 - `repeat: 5` makes five copies; `repeat: 3, 3` makes a grid of 3 columns and 3 rows.
 - In a copy, `index` is its place (from 0). In a grid, `x` and `y` are its column and row.
+- Containers written inside a copy see that copy's item, `index`, `x` and `y` too.
 - The copies belong to the parent, like children written out one by one. `repeat: 3` is the same
   as listing the container three times: the parent's `arrange` lines them up and its
   `space_between` is the gap. A grid is one block in the parent; the parent's `space_between` is
@@ -1070,7 +1090,7 @@ main where:
       children:
         shop:
           place: location(6.60, 3.35)
-          icon: location_on
+          icon: location
 ```
 
 - `map: place` makes a container a map centred on a place name or a location.

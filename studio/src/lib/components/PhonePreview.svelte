@@ -10,7 +10,7 @@
   import { commands } from '$lib/commands.svelte';
   import { isWeb, openExternal } from '$lib/tauri';
   import { output } from '$lib/stores/console.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   let stageW = $state(0);
   let stageH = $state(0);
@@ -52,10 +52,50 @@
   const homeH = $derived(d.homeBar ?? 20);
   const sideH = $derived(rotated && d.notch !== 'camera' ? 44 : 0);
   const insets = $derived(`0,${sideH},${homeH},${sideH}`);
-  const src = $derived(preview.running && preview.status.webUrl ? `${preview.status.webUrl}?r=${preview.reloadKey}&vi_insets=${insets}` : null);
+  // On the web the player doesn't reload itself on a new build (vi_swap): Studio loads the new
+  // build in a hidden second frame and swaps it in once it is drawn, so the phone never flashes white.
+  const src = $derived(preview.running && preview.status.webUrl ? `${preview.status.webUrl}?r=${preview.reloadKey}&vi_insets=${insets}${isWeb ? '&vi_swap=1' : ''}` : null);
   const consoleMode = $derived(!!preview.consoleScript);
 
-  let frameEl = $state<HTMLIFrameElement | null>(null);
+  // Two fixed frames that never move in the page (moving an iframe reloads it): one shows the
+  // app, the other loads the next build underneath and takes over once it has drawn.
+  let slots = $state<[string | null, string | null]>([null, null]);
+  let shown = $state(0);
+  let frameEls = $state<[HTMLIFrameElement | null, HTMLIFrameElement | null]>([null, null]);
+  const frameEl = $derived(frameEls[shown] ?? null);
+  let buildSeq = 0;
+  let pendingTint: typeof tint = null;
+  let swapTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    clearTimeout(swapTimer);
+    const url = src;
+    slots = untrack(() => shown) === 0 ? [url, null] : [null, url];
+  });
+  /** A new build is stored: load it beside the running app (web only). */
+  function loadNext() {
+    if (!src || !slots[shown]) return;
+    clearTimeout(swapTimer);
+    const other = 1 - shown;
+    const next = `${src}&vi_b=${++buildSeq}`;
+    slots = other === 0 ? [next, slots[1]] : [slots[0], next];
+    pendingTint = null;
+    swapTimer = setTimeout(() => swapTo(other), 8000);
+  }
+  function swapTo(slot: number) {
+    if (slot === shown || !slots[slot]) return;
+    clearTimeout(swapTimer);
+    shown = slot;
+    slots = slot === 0 ? [slots[0], null] : [null, slots[1]];
+    if (pendingTint) tint = pendingTint;
+    pendingTint = null;
+    appReady = true;
+    sendState();
+  }
+  function sendState() {
+    toApp({ type: 'inspect', on: preview.inspecting });
+    toApp({ type: 'moveMode', on: preview.moving });
+    toApp({ type: 'highlight', name: preview.inspecting ? preview.highlight : null });
+  }
   let consoleEl = $state<HTMLDivElement | null>(null);
   let appReady = $state(false);
   // Edge-to-edge: the app tells us the colour touching the top / bottom of its screen.
@@ -71,6 +111,17 @@
 
   onMount(() => {
     const onMsg = (e: MessageEvent) => {
+      const next = 1 - shown;
+      const nextEl = slots[next] ? frameEls[next] : null;
+      if (nextEl && e.source === nextEl.contentWindow) {
+        const n = e.data as { source?: string; type?: string; top?: string; bottom?: string; dark?: boolean; bottomDark?: boolean } | null;
+        if (n?.source !== 'vi-app') return;
+        if (n.type === 'tint') pendingTint = { top: n.top ?? '#FFFFFF', bottom: n.bottom ?? '#FFFFFF', dark: !!n.dark, bottomDark: !!n.bottomDark };
+        // Give the new app a moment to draw its first screen before it takes over.
+        if (n.type === 'ready') setTimeout(() => swapTo(next), 250);
+        if (n.type === 'error') swapTo(next);
+        if (n.type !== 'error') return;
+      }
       if (!frameEl || e.source !== frameEl.contentWindow) return;
       const m = e.data as { source?: string; type?: string; message?: string; name?: string; path?: string; count?: number; repeated?: boolean; target?: string; targetPath?: string; where?: 'before' | 'after' | 'inside'; targetRepeated?: boolean; on?: boolean; x?: number; y?: number; top?: string; bottom?: string; dark?: boolean; bottomDark?: boolean } | null;
       if (!m || m.source !== 'vi-app') return;
@@ -82,9 +133,7 @@
         tint = { top: m.top ?? '#FFFFFF', bottom: m.bottom ?? '#FFFFFF', dark: !!m.dark, bottomDark: !!m.bottomDark };
       } else if (m.type === 'ready') {
         appReady = true;
-        toApp({ type: 'inspect', on: preview.inspecting });
-        toApp({ type: 'moveMode', on: preview.moving });
-        toApp({ type: 'highlight', name: preview.inspecting ? preview.highlight : null });
+        sendState();
       } else if (m.type === 'hover') preview.hovered = m.name ?? null;
       else if (m.type === 'pick' && m.name) {
         // Jump to the code; Inspect stays on so you can keep clicking around.
@@ -114,7 +163,18 @@
       if (e.key === 'Escape' && preview.inspecting && !e.defaultPrevented) preview.inspecting = false;
     };
     window.addEventListener('keydown', onKey);
+    let channel: BroadcastChannel | null = null;
+    if (isWeb) {
+      try {
+        channel = new BroadcastChannel('vi-player');
+        channel.onmessage = () => loadNext();
+      } catch {
+        /* old browser: the Reload button still works */
+      }
+    }
     return () => {
+      channel?.close();
+      clearTimeout(swapTimer);
       window.removeEventListener('message', onMsg);
       window.removeEventListener('keydown', onKey);
     };
@@ -238,7 +298,11 @@
                   </div>
                 </div>
               {:else if src}
-                <iframe bind:this={frameEl} title="App preview" {src} style="width:{sw}px;height:{sh - statusH}px" onload={() => (loading = false)}></iframe>
+                {#each [0, 1] as i}
+                  {#if slots[i]}
+                    <iframe bind:this={frameEls[i]} class:next={i !== shown} title="App preview" src={slots[i]} style="width:{sw}px;height:{sh - statusH}px" onload={() => (loading = false)}></iframe>
+                  {/if}
+                {/each}
                 {#if preview.hovered && preview.inspecting}<div class="inspect-tag">{preview.hovered}</div>{/if}
                 {#if loading}<div class="overlay"><div class="spinner blue"></div><small>Loading app…</small></div>{/if}
               {:else if preview.busy}
@@ -303,6 +367,8 @@
   .home.light { background: rgba(255,255,255,0.85); }
   .app { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; }
   iframe { border: none; display: block; background: #fff; }
+  /* Drawn (a hidden frame wouldn't animate or paint) but under the running app until it takes over. */
+  iframe.next { position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none; }
   .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 30px; text-align: center; background: linear-gradient(180deg, #0b0b1e, #05050f); color: var(--text-2); font-size: 15px; }
   .overlay small { font-size: 14px; line-height: 1.5; }
   .overlay .spinner { width: 34px; height: 34px; }

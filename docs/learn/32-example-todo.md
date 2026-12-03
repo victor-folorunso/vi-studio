@@ -208,14 +208,17 @@ input_bar:
   size: max, auto
   color: white
   shape: rounded
+  shadow: true
+  arrange: row, center
   space_inside: 8
+  space_between: 8
   children:
     new_task
     add_button
 
 new_task:
   input: "Add a task…"
-  size: 84, auto
+  size: max, auto
   on_submit: add_from_input()
 
 add_button:
@@ -241,8 +244,10 @@ task_row(tasks):
   size: max, auto
   color: white
   shape: rounded
-  space_between: 10
-  space_inside: 14
+  shadow: true
+  arrange: row, center
+  space_between: 8
+  space_inside: 10
   children:
     check(task)
     task_text(task)
@@ -251,21 +256,22 @@ task_row(tasks):
     left: delete_task(task)
 
 check(task):
-  icon: "check_circle" if (task.done) else "circle_outline"
-  size: 10, auto
+  icon: "check_circle_filled" if (task.done) else "circle_outline"
+  space_inside: 10
   text_style: 26, violet if (task.done) else faint
   spoken: "Mark as not done" if (task.done) else "Mark as done"
   on_tap: toggle_task(task)
 
 task_text(task):
-  size: 74, auto
+  size: max, auto
+  space_inside: top bottom 12
   text: task.text
   text_style: 17, "strikethrough" if (task.done) else "normal", muted if (task.done) else ink
   on_tap: toggle_task(task)
 
 delete_button(task):
   icon: "close"
-  size: 10, auto
+  space_inside: 12
   text_style: 20, faint
   spoken: "Delete task"
   on_tap: delete_task(task)

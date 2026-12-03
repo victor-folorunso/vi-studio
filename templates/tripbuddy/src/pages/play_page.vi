@@ -18,11 +18,17 @@ play_top:
       text_style: 24, bold, ink
     pause_button:
       visible: run_state == "playing" or run_state == "paused"
-      text: "▶" if (run_state == "paused") else "❚❚"
-      text_style: 20, bold, ink
-      space_inside: 12
+      size: 12
+      shape: circle
+      color: accent_soft
+      arrange: center
       spoken: "Carry on" if (run_state == "paused") else "Pause"
       on_tap: toggle_pause()
+      children:
+        pause_icon:
+          icon: play_filled if (run_state == "paused") else pause_filled
+          text_style: 20, accent
+          spoken: empty
 
 play_field:
   size: max, max

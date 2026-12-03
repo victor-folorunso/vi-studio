@@ -1,5 +1,5 @@
 <# One trip on its own screen: live weather, the packing list and the plan.
-   The ☰ button opens a small menu right under it (place: below).
+   The menu button opens a small menu right under it (place: below).
    The trip being shown is kept in shown_trip, so every piece of the screen can see it. #>
 shown_trip = empty
 
@@ -54,7 +54,7 @@ trip_bar:
     trip_menu_button
 
 trip_menu_button:
-  icon: menu
+  icon: more_vertical
   space_inside: 10
   text_style: 26, ink
   spoken: "Trip menu"
@@ -71,18 +71,27 @@ trip_menu:
   shadow: true
   space_inside: 6
   children:
-    menu_item("📤  Share", "share")
-    menu_item("📋  Copy", "copy")
-    menu_item("🗺️  Open in maps", "map")
-    menu_item("⏰  Remind me", "remind")
-    menu_item("🗑️  Delete trip", "delete")
+    menu_item("share", "Share", "share")
+    menu_item("copy", "Copy", "copy")
+    menu_item("map", "Open in maps", "map")
+    menu_item("alarm", "Remind me", "remind")
+    menu_item("trash", "Delete trip", "delete")
 
-menu_item(label, what):
+menu_item(symbol, label, what):
   size: max, auto
+  arrange: row
   space_inside: 12
-  text: label
-  text_style: 16, bad if (what == "delete") else ink
+  space_between: 12
+  spoken: label
   on_tap: trip_action(what)
+  children:
+    menu_icon:
+      icon: symbol
+      text_style: 20, bad if (what == "delete") else muted
+      spoken: empty
+    menu_label:
+      text: label
+      text_style: 16, bad if (what == "delete") else ink
 
 trip_body:
   size: max, max
@@ -98,29 +107,44 @@ weather_card:
   size: max, auto
   color: accent
   shape: rounded
+  shadow: true
   space_inside: 20
-  space_between: 4
+  space_between: 6
   children:
-    weather_where:
-      text: "{shown_trip.country} · {trip_dates(shown_trip)}"
-      text_style: 13, on_accent
+    weather_top:
+      size: max, auto
+      arrange: row, spread
+      children:
+        weather_where:
+          size: 80, auto
+          text: "{shown_trip.country} · {trip_dates(shown_trip)}"
+          text_style: 13, on_accent
+        weather_again:
+          icon: refresh
+          space_inside: 12
+          text_style: 20, on_accent
+          spoken: "Check the weather again"
+          on_tap: get_weather(shown_trip)
     weather_now:
-      text: weather_line()
-      text_style: 26, bold, on_accent
+      arrange: row
+      space_between: 12
+      children:
+        weather_sky:
+          icon: "{weather_icon()}_filled"
+          text_style: 40, on_accent
+          spoken: empty
+        weather_words:
+          text: weather_line()
+          text_style: 26, bold, on_accent
     weather_range:
       text: high_low()
       text_style: 14, on_accent
-    weather_again:
-      icon: refresh
-      space_inside: 12
-      text_style: 22, on_accent
-      spoken: "Check the weather again"
-      on_tap: get_weather(shown_trip)
 
 packing_card:
   size: max, auto
   color: card
   shape: rounded
+  shadow: true
   space_inside: 16
   space_between: 10
   children:
@@ -160,7 +184,7 @@ pack_row(items):
     pack_name(p)
 
 pack_check(p):
-  icon: check_circle if (p.done) else circle_outline
+  icon: check_circle_filled if (p.done) else circle_outline
   space_inside: 10
   text_style: 24, good if (p.done) else muted
   spoken: "Unpack {p.item}" if (p.done) else "Pack {p.item}"
@@ -177,6 +201,7 @@ plan_card:
   size: max, auto
   color: card
   shape: rounded
+  shadow: true
   space_inside: 16
   space_between: 10
   children:
@@ -192,10 +217,24 @@ plan_card:
         add_step(shown_trip, plan_card.plan_input.text)
         plan_card.plan_input.text = ""
 
+<# One row per step; the number badge and the words inside see `step` and `index` #>
 plan_row(steps):
   repeat: step in steps
   size: max, auto
-  text: "{index + 1}. {step}"
-  space_inside: top bottom 12
-  text_style: 15, ink
+  arrange: row
+  space_between: 12
+  space_inside: top bottom 10
+  spoken: "{index + 1}. {step}"
   on_hold: steps.remove(step)
+  children:
+    step_number:
+      size: 8
+      shape: circle
+      color: accent_soft
+      arrange: center
+      text: "{index + 1}"
+      text_style: 13, bold, accent
+    step_words:
+      size: 85, auto
+      text: step
+      text_style: 15, ink

@@ -20,7 +20,7 @@ find_me():
 
 how_far(t):
   if (me == empty):
-    return "Tap 📍 to see how far"
+    return "Tap the arrow to see how far"
   return "{me.distance_to(location(t.lat, t.lon)).text} away"
 
 map_page:
@@ -41,17 +41,24 @@ map_heading:
       text: { english: "Map", yoruba: "Máàpù", french: "Carte" }
       text_style: 28, bold, ink
     find_me_button:
-      text: "📍"
-      text_style: 26
-      space_inside: 8
+      size: 13
+      shape: circle
+      color: accent_soft
+      arrange: center
       spoken: "Find me"
       on_tap: find_me()
+      children:
+        find_me_icon:
+          icon: navigate_filled
+          text_style: 20, accent
+          spoken: empty
 
 world_map:
   map: location(focus_trip().lat, focus_trip().lon)
   zoom: city
-  size: max, 50
+  size: max, 55
   shape: rounded
+  shadow: true
   on_tap: tapped_note = world_map.tapped.address
   children:
     trip_pin(trips)
@@ -62,8 +69,9 @@ trip_pin(trips):
   place: location(t.lat, t.lon)
   size: auto, auto
   color: accent
-  shape: rounded
-  space_inside: 6, left right 10
+  shape: circle
+  shadow: true
+  space_inside: 6, left right 12
   text: t.city
   text_style: 13, bold, on_accent
   on_tap: open_trip(t)
@@ -79,27 +87,40 @@ me_pin:
 
 tapped_line:
   visible: tapped_note != ""
-  text: "📌 {tapped_note}"
-  text_style: 14, muted
+  arrange: row
+  space_between: 6
+  children:
+    tapped_icon:
+      icon: pin
+      text_style: 15, accent
+      spoken: empty
+    tapped_text:
+      size: 90, auto
+      text: tapped_note
+      text_style: 14, muted
 
+<# One row per trip; the containers inside see `t` #>
 distance_row(trips):
   repeat: t in trips
   size: max, auto
-  arrange: row, spread
+  arrange: row
   color: card
   shape: rounded
-  space_inside: 12
+  space_inside: 14
+  space_between: 12
+  outline: 2, accent if (focus_trip() == t) else card
   spoken: "Show {t.city} on the map"
   on_tap: map_focus = t
   on_hold: open_trip(t)
   children:
-    distance_city(t)
-    distance_far(t)
-
-distance_city(t):
-  text: t.city
-  text_style: 15, bold, accent if (focus_trip() == t) else ink
-
-distance_far(t):
-  text: how_far(t)
-  text_style: 14, muted
+    distance_icon:
+      icon: location_filled if (focus_trip() == t) else location
+      text_style: 20, accent if (focus_trip() == t) else muted
+      spoken: empty
+    distance_city:
+      size: max, auto
+      text: t.city
+      text_style: 15, bold, ink
+    distance_far:
+      text: how_far(t)
+      text_style: 13, muted

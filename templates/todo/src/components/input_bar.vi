@@ -9,14 +9,17 @@ input_bar:
   size: max, auto
   color: white
   shape: rounded
+  shadow: true
+  arrange: row, center
   space_inside: 8
+  space_between: 8
   children:
     new_task
     add_button
 
 new_task:
   input: "Add a task…"
-  size: 84, auto
+  size: max, auto
   on_submit: add_from_input()
 
 add_button:

@@ -68,15 +68,17 @@ function draw(): void {
   root.replaceChildren();
   els.slice(0, 200).forEach((el, i) => {
     const r = el.getBoundingClientRect();
+    const spaces = i === 0 ? drawSpaces(root, el, r) : null;
     const box = document.createElement('div');
     box.style.cssText =
       `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;` +
-      'outline:2px solid #00b8e6;outline-offset:-1px;background:rgba(0,184,230,0.13);border-radius:2px;';
+      `outline:2px solid #00b8e6;outline-offset:-1px;background:${spaces ? 'transparent' : 'rgba(0,184,230,0.13)'};border-radius:2px;`;
     root.appendChild(box);
     if (i === 0) {
       const label = document.createElement('div');
       const name = el.dataset.viname ?? '';
       label.textContent = `${name}  ${Math.round(r.width)} × ${Math.round(r.height)}`;
+      if (spaces) label.append(...spaces);
       const above = r.top > 22;
       label.style.cssText =
         `position:fixed;left:${Math.max(2, r.left)}px;top:${above ? r.top - 20 : r.bottom + 2}px;` +
@@ -87,6 +89,83 @@ function draw(): void {
   });
   // Keep following layout changes (re-renders, scrolling) while something is outlined.
   if (els.length || picking) schedule();
+}
+
+// ── Space, coloured like a browser's box model: space_around (orange), space_inside (green),
+// space_between (purple bands between the children), the content (blue) ──
+const AROUND = 'rgba(246,166,80,0.45)';
+const INSIDE = 'rgba(120,200,110,0.45)';
+const BETWEEN = 'rgba(176,110,255,0.42)';
+const CONTENT = 'rgba(0,184,230,0.16)';
+
+const px = (v: string) => parseFloat(v) || 0;
+const edges = (cs: CSSStyleDeclaration, kind: 'margin' | 'padding') =>
+  [px(cs[`${kind}Top`]), px(cs[`${kind}Right`]), px(cs[`${kind}Bottom`]), px(cs[`${kind}Left`])] as const;
+
+function band(root: HTMLElement, l: number, t: number, w: number, h: number, bg: string): void {
+  if (w <= 0.5 || h <= 0.5) return;
+  const d = document.createElement('div');
+  d.style.cssText = `position:fixed;left:${l}px;top:${t}px;width:${w}px;height:${h}px;background:${bg};`;
+  root.appendChild(d);
+}
+
+/** Frame `el` (bounding box r) with four bands of colour `bg`, `e` = [top, right, bottom, left] thick. */
+function ring(root: HTMLElement, r: { left: number; top: number; width: number; height: number }, e: readonly number[], bg: string): void {
+  const [t, rt, b, l] = e;
+  band(root, r.left, r.top, r.width, t, bg);
+  band(root, r.left, r.top + r.height - b, r.width, b, bg);
+  band(root, r.left, r.top + t, l, r.height - t - b, bg);
+  band(root, r.left + r.width - rt, r.top + t, rt, r.height - t - b, bg);
+}
+
+/** [top, right, bottom, left] the way Vi writes it: "top 8, bottom 16, left right 8". */
+function sides(v: readonly number[]): string {
+  const names = ['top', 'right', 'bottom', 'left'];
+  const groups = new Map<number, string[]>();
+  v.forEach((x, i) => groups.set(Math.round(x), [...(groups.get(Math.round(x)) ?? []), names[i]!]));
+  return [...groups].map(([x, ns]) => `${ns.join(' ')} ${x}`).join(', ');
+}
+
+/** Draws the spaces of the picked container; returns the legend for its label (null: nothing to show). */
+function drawSpaces(root: HTMLElement, el: HTMLElement, r: DOMRect): HTMLElement[] | null {
+  const cs = getComputedStyle(el);
+  const m = edges(cs, 'margin');
+  const p = edges(cs, 'padding');
+  // the outside: a ring just outside the container
+  ring(root, { left: r.left - m[3], top: r.top - m[0], width: r.width + m[1] + m[3], height: r.height + m[0] + m[2] }, m, AROUND);
+  ring(root, r, p, INSIDE);
+  const c = { left: r.left + p[3], top: r.top + p[0], width: r.width - p[1] - p[3], height: r.height - p[0] - p[2] };
+  band(root, c.left, c.top, c.width, c.height, CONTENT);
+  // the gaps between the children
+  const row = cs.flexDirection.startsWith('row');
+  const gap = px(row ? cs.columnGap : cs.rowGap);
+  if (gap > 0) {
+    const kids = Array.from(el.children)
+      .map((k) => k.getBoundingClientRect())
+      .filter((k) => k.width > 0 && k.height > 0)
+      .sort((a, b) => (row ? a.left - b.left : a.top - b.top));
+    for (let i = 1; i < kids.length; i++) {
+      const a = kids[i - 1]!, b = kids[i]!;
+      if (row) band(root, a.right, c.top, b.left - a.right, c.height, BETWEEN);
+      else band(root, c.left, a.bottom, c.width, b.top - a.bottom, BETWEEN);
+    }
+  }
+  const legend: HTMLElement[] = [];
+  const chip = (colour: string, text: string, value: readonly number[] | number) => {
+    const vals = typeof value === 'number' ? [value] : value;
+    if (!vals.some((v) => v > 0)) return;
+    const same = vals.every((v) => v === vals[0]);
+    const s = document.createElement('span');
+    s.style.cssText = 'margin-left:8px;display:inline-flex;align-items:center;gap:4px;';
+    const dot = document.createElement('i');
+    dot.style.cssText = `display:inline-block;width:9px;height:9px;border-radius:2px;background:${colour.replace(/[\d.]+\)$/, '1)')};`;
+    s.append(dot, `${text} ${same ? Math.round(vals[0]!) : sides(vals)}`);
+    legend.push(s);
+  };
+  chip(INSIDE, 'inside', p);
+  chip(AROUND, 'around', m);
+  chip(BETWEEN, 'between', gap);
+  return legend;
 }
 
 function schedule(): void {

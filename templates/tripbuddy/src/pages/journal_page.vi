@@ -38,6 +38,7 @@ journal_form:
   size: max, auto
   color: card
   shape: rounded
+  shadow: true
   space_inside: 14
   space_between: 10
   children:
@@ -87,6 +88,7 @@ entry_card(items):
   size: max, auto
   color: card
   shape: rounded
+  shadow: true
   space_inside: 14
   space_between: 8
   on_swipe:

@@ -4,6 +4,11 @@ Vi is a small language for building app screens. You describe what you want —
 boxes, text, buttons and the data behind them — almost in plain English, and Vi turns it into a
 real **React Native** app that runs on Android, iOS and the web.
 
+Vi is for everyone who has an app idea, students most of all. Vi Studio runs on a computer, in a
+web browser and on your phone, and each of them builds real apps: you can write one on your phone
+and watch it run right there. When you grow past what Vi has, the whole React Native world is
+still open to you: a `.tsx` file in your project joins the app.
+
 ## How Vi Studio works
 
 - **New Project** (or **Create blank project** in an empty folder) gives you a small app

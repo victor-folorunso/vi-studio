@@ -129,7 +129,7 @@ side_menu:
       look_chip("auto", "Auto")
       look_chip("light", "Light")
       look_chip("dark", "Dark")
-      look_chip("sunset", "Sunset" if (owns(pro)) else "🔒 Sunset")
+      look_chip("sunset", "Sunset" if (owns(pro)) else "Sunset · Pro")
 
   language_label:
     text: { english: "LANGUAGE", yoruba: "ÈDÈ", french: "LANGUE" }
@@ -152,8 +152,16 @@ side_menu:
     space_between: 6
     children:
       pro_title:
-        text: "⭐ Trip Buddy Pro" if (not owns(pro)) else "⭐ You have Pro"
-        text_style: 17, bold, ink
+        arrange: row
+        space_between: 8
+        children:
+          pro_star:
+            icon: star_filled
+            text_style: 20, gold
+            spoken: empty
+          pro_words:
+            text: "Trip Buddy Pro" if (not owns(pro)) else "You have Pro"
+            text_style: 17, bold, ink
       pro_text:
         text: "Unlocks the Sunset look. One payment, yours for good."
         text_style: 13, muted

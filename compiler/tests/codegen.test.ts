@@ -545,3 +545,53 @@ describe('time units', () => {
     expect(srcDiags('go():\n  wait(1 month)\n\nmain home:\n  on_tap: go()\n').map((d) => d[0])).toEqual(['codegen/unsupported']);
   });
 });
+
+describe('a container written inside another sees its values', () => {
+  const src = [
+    'tabs = [{ emoji: "a", label: "A" }]',
+    '',
+    'main app:',
+    '  children:',
+    '    tab("x", "X")',
+    '    rows',
+    '',
+    'tab(emoji, label):',
+    '  children:',
+    '    pic:',
+    '      text: emoji',
+    '    words:',
+    '      children:',
+    '        deep:',
+    '          text: label',
+    '',
+    'rows:',
+    '  repeat: t in tabs',
+    '  children:',
+    '    name_line:',
+    '      text: t.label',
+    '    idx_line:',
+    '      text: "{index}"',
+    '',
+  ].join('\n');
+
+  it('parameters, through two levels', () => {
+    const out = fromSrc(src);
+    expect(out).toContain('<Pic emoji={emoji} />');
+    expect(out).toContain("text: emoji");
+    expect(out).toContain('<Words label={label} />');
+    expect(out).toContain('<Deep label={label} />');
+    expect(out).toContain('text: label');
+  });
+
+  it('the repeat item and index of each copy', () => {
+    const out = fromSrc(src);
+    expect(out).toContain('<Name_line t={t} />');
+    expect(out).toContain("vi.get(t, 'label')");
+    expect(out).toContain('<Idx_line index={ctx.index} />');
+  });
+
+  it('a name the parent does not define is left alone', () => {
+    const out = fromSrc('main app:\n  children:\n    pic:\n      color: red\n');
+    expect(out).toContain('function Pic() {');
+  });
+});

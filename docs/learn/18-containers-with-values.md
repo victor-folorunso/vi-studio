@@ -23,3 +23,22 @@ task_card(task):
   text_style: strikethrough if (task.done) else normal
   on_tap: task.done = not task.done
 ```
+
+Containers written inside it see the values too, however deep:
+
+```vi
+main home:
+  children:
+    tab("🧳", "Trips")
+    tab("🗺️", "Map")
+
+tab(emoji, label):
+  arrange: row
+  space_between: 6
+  children:
+    tab_icon:
+      text: emoji
+    tab_name:
+      text: label
+      text_style: 12, bold
+```

@@ -5,7 +5,8 @@
  * components, App. Everything is deterministic: the same Program gives the same text.
  */
 import type { ContainerDef, Expr, FunctionDef, Loc, Program } from '../ast';
-import { BUILTINS, COLOR_NAMES, colorHex } from '../vocab';
+import { BUILTINS, COLOR_NAMES, colorHex, ICONS, isIconName } from '../vocab';
+import { closest } from '../service/util';
 
 const COLOR_WORDS: ReadonlySet<string> = new Set(COLOR_NAMES);
 
@@ -21,7 +22,7 @@ import { eachStmt } from './walk';
 const BUILTIN_NAMES: ReadonlySet<string> = new Set(BUILTINS.map((b) => b.name));
 import type { Diagnostic } from '../diagnostics';
 import { analyze } from './analysis';
-import { writeContainer } from './containers';
+import { received, writeContainer } from './containers';
 import { anyType, report, type ExprCtx, type Gen } from './context';
 import { MAX_LINE, Writer } from './emit';
 import { expr, needsUnit, objectCode, quotedPath } from './expressions';
@@ -285,6 +286,19 @@ function contrast(a: string, b: string): number {
   return (x! + 0.05) / (y! + 0.05);
 }
 
+/** `icon: hart` → "Unknown icon 'hart'; did you mean heart?" (a name the app holds in a variable is not checked). */
+function checkIcon(g: Gen, e: Expr, own: Set<string>): void {
+  if (e.kind === 'ternary') {
+    checkIcon(g, e.thenExpr, own);
+    checkIcon(g, e.elseExpr, own);
+    return;
+  }
+  if (e.kind !== 'var' || own.has(e.name) || g.a.vars.has(e.name) || isIconName(e.name)) return;
+  const near = closest(e.name.replace(/_filled$/, ''), ICONS);
+  report(g, 'warning', 'codegen/unknown-icon',
+    `Unknown icon '${e.name}'${near.length ? `; did you mean ${near.join(', ')}?` : ''} (the list is in the reference, under Icons)`, e.loc);
+}
+
 /**
  * Piece 30: Studio warns about an icon you tap with nothing for a screen reader to say, and about text
  * whose colour is too close to its background to read. (Tap areas are measured in the preview.)
@@ -292,6 +306,8 @@ function contrast(a: string, b: string): number {
 function checkAccessibility(g: Gen): void {
   for (const info of g.a.ordered) {
     const at = new Map(info.attributes.map((x) => [x.name, x] as const));
+    const icon = at.get('icon');
+    if (icon) checkIcon(g, icon.value, new Set([...(info.fn?.def.params ?? []), ...received(info), ...info.attributes.map((x) => x.name)]));
     if (at.has('icon') && (at.has('on_tap') || at.has('on_hold')) && !at.has('spoken') && !at.has('text') && !at.has('button')) {
       report(g, 'warning', 'codegen/spoken-missing',
         `'${info.name}' is an icon you can tap, but a screen reader has nothing to say for it; add spoken: "…"`, at.get('icon')!.nameLoc);

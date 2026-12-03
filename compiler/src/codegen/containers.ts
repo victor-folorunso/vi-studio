@@ -7,6 +7,7 @@ import { MAX_LINE, Writer } from './emit';
 import { expr, lookupContainer, objectCode } from './expressions';
 import { KNOWN_ATTRS } from './names';
 import { declareLocals, writeHoisted, writeStmts } from './statements';
+import { repeats } from './desugar';
 import { eachStmt, stmtExprs, usesRepeatIndex, varNames } from './walk';
 
 /**
@@ -24,6 +25,77 @@ function findBindings(attrs: Attribute[], extra: Stmt[]): Set<string> {
     }
   }
   return out;
+}
+
+// ── Values from the parent ─────────────────────────────
+// A container written inside another sees that container's values: its parameters
+// (`tab(emoji, label)`), the item of its `repeat: task in tasks`, `index` / `x` / `y` of a
+// repeated parent, and whatever the parent itself received. They are passed down as props.
+
+const REPEAT_WORDS = ['index', 'x', 'y'];
+
+/** Names this container defines for the containers inside it. */
+function ownNames(info: ContainerInfo): Set<string> {
+  const out = new Set<string>(info.fn?.def.params ?? []);
+  for (const a of info.attributes) if (a.binding) out.add(a.name);
+  if (info.attributes.some((a) => a.name === 'repeat_by') || repeats(info.attributes)) for (const w of REPEAT_WORDS) out.add(w);
+  return out;
+}
+
+const needCache = new WeakMap<ContainerInfo, Set<string>>();
+/** Names read by this container and the containers inside it, that it doesn't define itself. */
+function needs(info: ContainerInfo): Set<string> {
+  const hit = needCache.get(info);
+  if (hit) return hit;
+  const used = new Set<string>();
+  for (const a of info.attributes) varNames(a.value, used);
+  if (info.fn) eachStmt(info.fn.def.body, (s) => stmtExprs(s).forEach((e) => varNames(e, used)));
+  for (const child of info.locals.values()) for (const n of needs(child)) used.add(n);
+  const own = ownNames(info);
+  for (const n of own) used.delete(n);
+  needCache.set(info, used);
+  return used;
+}
+
+const receivedCache = new WeakMap<ContainerInfo, string[]>();
+/** The parent's values this container gets as props (in a stable order). */
+export function received(info: ContainerInfo): string[] {
+  const hit = receivedCache.get(info);
+  if (hit) return hit;
+  let out: string[] = [];
+  const parent = info.parent;
+  if (parent) {
+    const avail = new Set([...ownNames(parent), ...received(parent)]);
+    out = [...needs(info)].filter((n) => avail.has(n)).sort();
+  }
+  receivedCache.set(info, out);
+  return out;
+}
+
+/** `emoji={emoji} index={ctx.index}`: the props a container gets from `from`, its parent. */
+function passedProps(g: Gen, from: ContainerInfo, target: ContainerInfo, c: ExprCtx): string {
+  if (target.parent !== from) return '';
+  return received(target)
+    .map((n) => {
+      const loc = target.nameLoc;
+      const own = c.scope?.lookup(n);
+      const e: Expr = !own && REPEAT_WORDS.includes(n) && ownNames(from).has(n)
+        ? { kind: 'member', object: { kind: 'var', name: 'repeat_by', loc }, field: n, loc }
+        : { kind: 'var', name: n, loc };
+      return ` ${n}={${expr(g, e, c)}}`;
+    })
+    .join('');
+}
+
+/** The children read a per-copy value (the repeat item, a local, index / x / y). */
+function childrenNeedCtx(info: ContainerInfo, setup: Setup): boolean {
+  for (const child of info.locals.values()) {
+    for (const n of received(child)) {
+      if (setup.locals.has(n)) return true;
+      if (REPEAT_WORDS.includes(n) && !setup.scope.lookup(n)) return true;
+    }
+  }
+  return false;
 }
 
 function stmtsUseRepeatIndex(stmts: Stmt[]): boolean {
@@ -49,6 +121,7 @@ function buildSetup(g: Gen, info: ContainerInfo): Setup {
   const scope = new Scope(null, info.fn);
   const body = info.fn ? info.fn.def.body.filter((s) => s.kind !== 'attribute') : [];
   for (const p of info.fn?.def.params ?? []) scope.declare(g, p, 'param');
+  for (const n of received(info)) if (!scope.vars.has(n)) scope.declare(g, n, 'param');
   const bindings = findBindings(info.attributes, body);
   const bindingStmts: AssignStmt[] = info.attributes
     .filter((a) => bindings.has(a.name))
@@ -69,7 +142,8 @@ function writeSetup(g: Gen, w: Writer, setup: Setup, c: ExprCtx): void {
 
 /** Props signature for a parameterised container: `{ user }: { user: any }`. */
 function propsSignature(g: Gen, info: ContainerInfo, scope: Scope): string {
-  const params = info.fn?.def.params ?? [];
+  const params = [...(info.fn?.def.params ?? [])];
+  for (const n of received(info)) if (!params.includes(n)) params.push(n);
   if (params.length === 0) return '';
   const names = params.map((p) => {
     const js = scope.lookup(p)!.js;
@@ -96,7 +170,7 @@ function childElements(g: Gen, info: ContainerInfo, value: Expr, c: ExprCtx): st
       }
       case 'inline_container': {
         const child = info.locals.get(e.container.name);
-        return child ? { jsx: `<${child.component} />`, target: child } : null;
+        return child ? { jsx: `<${child.component}${passedProps(g, info, child, c)} />`, target: child } : null;
       }
       case 'ternary': {
         const t = one(e.thenExpr)?.jsx ?? 'null';
@@ -155,7 +229,7 @@ function element(g: Gen, from: ContainerInfo, name: string, args: Expr[], loc: E
   }
   const props = params
     .map((p, i) => (args[i] ? ` ${p}={${expr(g, args[i]!, c)}}` : ''))
-    .join('');
+    .join('') + passedProps(g, from, target, c);
   return { jsx: `<${target.component}${props} />`, target };
 }
 
@@ -215,7 +289,8 @@ export function writeContainer(g: Gen, w: Writer, info: ContainerInfo): void {
     let childLines: string[] = [];
     if (childrenValue) {
       const perInstance =
-        (setup.needsCtx && [...varNames(childrenValue)].some((n) => setup.locals.has(n))) || usesRepeatIndex(childrenValue);
+        (setup.needsCtx && [...varNames(childrenValue)].some((n) => setup.locals.has(n))) || usesRepeatIndex(childrenValue) ||
+        childrenNeedCtx(info, setup);
       if (perInstance) {
         const c: ExprCtx = { ...staticCtx, hasCtx: true, ctxUsed: { v: false } };
         const fw = new Writer(w.indentLevel + 2);

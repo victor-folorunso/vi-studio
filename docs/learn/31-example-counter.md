@@ -60,6 +60,7 @@ main home:
   reset_link:
     text: "Start over"
     text_style: muted, underline
+    space_inside: 12, left right 16
     on_tap: start_over()
 
 <# The two spaces share the free height: the card floats in the middle

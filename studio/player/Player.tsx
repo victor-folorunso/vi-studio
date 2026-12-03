@@ -133,8 +133,10 @@ export default function Player() {
       }
     });
     // Studio stored a newer build: start again from a clean page (timers, saved state, games…).
+    // Inside Vi Studio on the web (vi_swap), Studio loads the new build beside this one and swaps.
+    const swapped = new URLSearchParams(window.location.search).has('vi_swap');
     let channel: BroadcastChannel | null = null;
-    try {
+    if (!swapped) try {
       channel = new BroadcastChannel('vi-player');
       channel.onmessage = (e) => {
         if (typeof e.data?.stamp === 'number' && e.data.stamp !== stamp) window.location.reload();

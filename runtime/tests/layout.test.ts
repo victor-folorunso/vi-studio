@@ -67,7 +67,8 @@ describe('text', () => {
 
 describe('icons', () => {
   it('maps Vi names to Ionicons', () => {
-    expect(iconName('plus')).toBe('add');
+    expect(iconName('plus')).toBe('add-outline');
+    expect(iconName('plus_filled')).toBe('add');
     expect(iconName('circle_outline')).toBe('ellipse-outline');
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(iconName('unicorn')).toBe('ellipse');

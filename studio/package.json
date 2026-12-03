@@ -1,6 +1,6 @@
 {
   "name": "vi-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Vi Studio: desktop IDE for the Vi language",
   "type": "module",
   "private": true,

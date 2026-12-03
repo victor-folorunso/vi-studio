@@ -5,7 +5,7 @@
  */
 import {
   ARRAY_METHODS, ARRAY_PROPS, ATTRIBUTES, BUILTINS, COLOR_NAMES, COLOR_SHADES, CONFIG_KEYS, DEVICE_WORDS,
-  KEYWORDS, SHAPES, SPLASH_KEYS, type AttributeEntry,
+  ICONS, KEYWORDS, SHAPES, SPLASH_KEYS, type AttributeEntry,
 } from '../vocab';
 import { attributeGroup } from './order';
 
@@ -91,6 +91,12 @@ export function referenceMarkdown(): string {
   out.push('Also `rgb(r, g, b)` with an optional opacity from 0 to 1, and hex colours in quotes (`"#FF6B6B"`).');
   out.push('');
   out.push(`Shapes: ${SHAPES.map((s) => code(s.name)).join(', ')}.`);
+  out.push('');
+  out.push('## Icons');
+  out.push('');
+  out.push('`icon: name` shows the line icon; add `_filled` for the solid one (`icon: heart_filled`), for example the selected tab of a tab bar.');
+  out.push('');
+  out.push(ICONS.map(code).join(', ') + '.');
 
   out.push('');
   return out.join('\n');

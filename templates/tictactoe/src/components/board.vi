@@ -4,6 +4,7 @@ board:
   size: max, auto
   color: white
   shape: rounded
+  shadow: true
   arrange: center
   space_inside: top bottom 14
   children:
@@ -17,7 +18,7 @@ cell:
   text: ""
   text_style: 46, bold
   arrange: center
-  space_between: 10
+  space_around: 5
   on_tap: make_move(cell)
 
 make_move(target):

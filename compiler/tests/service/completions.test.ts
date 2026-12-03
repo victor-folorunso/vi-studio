@@ -91,8 +91,8 @@ describe('attribute values', () => {
     expect(labels(complete('main a:\n  color: white[|'))).toEqual(['500']);
   });
 
-  it('offers icons, quoted unless already inside a string', () => {
-    expect(find(complete('main a:\n  icon: |'), 'trash')!.insertText).toBe('"trash"');
+  it('offers icons as plain names, also inside a string', () => {
+    expect(find(complete('main a:\n  icon: |'), 'trash')!.insertText).toBe('trash');
     const inStr = complete('main a:\n  icon: "tr|"');
     expect(find(inStr, 'trash')!.insertText).toBe('trash');
     expect(inStr[0].range).toEqual({ line: 2, col: 10, endLine: 2, endCol: 12 });

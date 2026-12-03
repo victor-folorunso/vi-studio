@@ -294,7 +294,7 @@ function addValues(items: Items, st: DocState, t: SymbolTable, ctx: CursorContex
       break;
     case 'icon':
       for (const icon of ICONS) {
-        items.add({ label: icon, kind: 'icon', insertText: ctx.inString ? icon : `"${icon}"`, documentation: `Icon \`${icon}\`` + learn('kinds') }, R.top);
+        items.add({ label: icon, kind: 'icon', insertText: icon, documentation: `Icon \`${icon}\`; \`${icon}_filled\` is the solid one` + learn('kinds') }, R.top);
       }
       break;
     case 'children':

@@ -39,6 +39,7 @@ budget_card:
   size: max, auto
   color: card
   shape: rounded
+  shadow: true
   space_inside: 16
   space_between: 8
   children:
@@ -63,6 +64,7 @@ spend_card:
   size: max, auto
   color: card
   shape: rounded
+  shadow: true
   space_inside: 16
   space_between: 8
   children:
@@ -77,6 +79,7 @@ spend_row(items):
   arrange: row, spread
   color: card
   shape: rounded
+  shadow: true
   space_inside: 12
   on_swipe:
     left: items.remove(s)

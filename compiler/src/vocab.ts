@@ -82,12 +82,28 @@ export const FONTS: VocabEntry[] = [
   { name: 'bold', doc: 'Bold text.' },
   { name: 'italic', doc: 'Italic text.' },
 ];
+/** Icon names (`icon: heart`): the line icon. Add `_filled` for the solid one (`icon: heart_filled`). */
 export const ICONS = [
   'plus', 'add', 'trash', 'delete', 'check_circle', 'circle_outline', 'close', 'settings', 'home',
-  'back', 'forward', 'arrow_back', 'arrow_forward', 'search', 'menu', 'star', 'heart', 'share',
-  'edit', 'camera', 'image', 'info', 'warning', 'error', 'check', 'refresh', 'send', 'lock',
-  'person', 'notification',
+  'back', 'forward', 'arrow_back', 'arrow_forward', 'search', 'menu', 'star', 'heart', 'share', 'edit',
+  'camera', 'image', 'info', 'warning', 'error', 'check', 'refresh', 'send', 'lock', 'person',
+  'notification', 'arrow_up', 'arrow_down', 'up', 'down', 'unlock', 'people', 'chat', 'chats', 'mail',
+  'call', 'phone', 'bell', 'bookmark', 'flag', 'filter', 'download', 'upload', 'link', 'copy', 'eye',
+  'eye_off', 'log_in', 'log_out', 'calendar', 'clock', 'timer', 'alarm', 'location', 'map', 'compass',
+  'navigate', 'globe', 'plane', 'car', 'bus', 'train', 'bike', 'walk', 'boat', 'suitcase', 'briefcase',
+  'bed', 'restaurant', 'cafe', 'wallet', 'cash', 'card', 'cart', 'bag', 'gift', 'pricetag', 'receipt',
+  'chart', 'pie_chart', 'trending_up', 'trending_down', 'stats', 'book', 'journal', 'document',
+  'folder', 'list', 'grid', 'apps', 'game', 'trophy', 'medal', 'rocket', 'flame', 'flash', 'sparkles',
+  'diamond', 'music', 'play', 'pause', 'stop', 'skip_next', 'skip_back', 'volume', 'mute', 'mic',
+  'video', 'film', 'headphones', 'sun', 'moon', 'cloud', 'rain', 'snow', 'storm', 'partly_sunny',
+  'thermometer', 'water', 'leaf', 'flower', 'paw', 'fitness', 'barbell', 'shield', 'key', 'wifi',
+  'bluetooth', 'battery', 'qr_code', 'scan', 'color_palette', 'brush', 'language', 'help', 'add_circle',
+  'remove', 'remove_circle', 'close_circle', 'more', 'more_vertical', 'swap', 'shuffle', 'repeat',
+  'school', 'bulb', 'happy', 'sad', 'thumbs_up', 'thumbs_down', 'cube', 'pin', 'hourglass',
+  'calculator', 'construct', 'medkit',
 ];
+/** `heart` or `heart_filled`. */
+export const isIconName = (name: string): boolean => ICONS.includes(name.endsWith('_filled') ? name.slice(0, -7) : name);
 
 // ── Built-in functions ───────────────────────────────────────────────
 export interface BuiltinEntry extends VocabEntry {

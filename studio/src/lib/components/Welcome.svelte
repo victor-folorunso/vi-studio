@@ -6,12 +6,21 @@
   import { LESSONS } from '$lib/learn/lessons';
   import { preview } from '$lib/stores/preview.svelte';
   import { api, isWeb } from '$lib/tauri';
+  import { flags } from '$lib/stores/ui.svelte';
+  import { TEMPLATES } from '$lib/templates';
+  import { base } from '$app/paths';
+
+  const EXAMPLES = TEMPLATES.filter((t) => t.id !== 'blank');
+  function openExample(id: string) {
+    flags.newProjectTemplate = id;
+    flags.newProject = true;
+  }
 </script>
 
 <div class="welcome">
   <div class="hero">
     <div class="logo">vi<span>studio</span></div>
-    <p class="tag">Write Vi on the left. Watch your app run on the right.</p>
+    <p class="tag">Build real apps: write Vi, watch them run. On your computer, in the browser, even on your phone.</p>
   </div>
   <div class="cols">
     <div class="col">
@@ -51,6 +60,18 @@
       {/each}
     </div>
   </div>
+  <section class="examples">
+    <h3>Examples <small>tap one to make it yours</small></h3>
+    <div class="cards">
+      {#each EXAMPLES as t (t.id)}
+        <button class="card" onclick={() => openExample(t.id)} title="New project from {t.label}">
+          <img src="{base}/examples/{t.id}.webp" alt="{t.label} running" loading="lazy" />
+          <b><i class="ti {t.icon}"></i>{t.label}</b>
+          <small>{t.desc}</small>
+        </button>
+      {/each}
+    </div>
+  </section>
 </div>
 
 <style>
@@ -70,6 +91,16 @@
   .item span { white-space: nowrap; }
   .item small { color: var(--text-3); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .item kbd { margin-left: auto; }
+  @media (hover: none) { .item kbd { display: none; } }
+  .examples { max-width: 980px; animation: reveal-up .7s .3s var(--ease-out-expo) both; }
+  .examples h3 small { color: var(--text-3); font-size: 12px; font-weight: 400; margin-left: 8px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .card { display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); text-align: left; transition: transform .2s var(--ease-out-expo), border-color .2s; }
+  .card:hover { transform: translateY(-3px); border-color: var(--ai-edge); }
+  .card img { width: 100%; aspect-ratio: 9 / 15; object-fit: cover; object-position: top; border-radius: 9px; background: #fff; }
+  .card b { font-size: 13px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .card b i { color: var(--ai-bright); }
+  .card small { font-size: 11.5px; color: var(--text-3); line-height: 1.45; }
   .learnbtn { margin-top: 10px; color: var(--ai-bright); border: 1px solid var(--ai-edge); background: var(--ai-glow-sm); }
   .recent { display: flex; align-items: center; }
   .recent .ib { opacity: 0; }

@@ -9,6 +9,7 @@ import {
   DIRECTIONS,
   FONTS,
   ICONS,
+  isIconName,
   KEYWORDS,
   SHAPES,
   SPECIAL_VALUES,
@@ -36,6 +37,12 @@ export function symbolMarkdown(st: DocState, t: SymbolTable, s: Sym): string {
       parts.push(`_${kindLabel(s)}_`);
       break;
     case 'variable':
+      if (s.wordOf) {
+        const how = { theme: 'use_theme', language: 'use_language', product: 'buy' }[s.wordOf];
+        parts.push(code(s.name));
+        parts.push(`_${s.wordOf}${s.file ? ` · from ${s.file}` : ''}_ · \`${how}(${s.name})\``);
+        break;
+      }
       if (s.isThemeColour) {
         parts.push(code(s.name));
         parts.push(`_theme colour${s.file ? ` · from ${s.file}` : ''}_`);
@@ -81,7 +88,7 @@ function wordDoc(name: string): string | null {
     const e = list.find((x) => x.name === name);
     if (e) return `**${name}** _(${what})_\n\n${e.doc}`;
   }
-  if (ICONS.includes(name)) return `**${name}** _(icon)_` + learn('kinds');
+  if (isIconName(name)) return `**${name}** _(${name.endsWith('_filled') ? 'solid icon' : 'icon; add `_filled` for the solid one'})_` + learn('kinds');
   return null;
 }
 

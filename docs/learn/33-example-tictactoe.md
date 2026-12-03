@@ -137,6 +137,7 @@ board:
   size: max, auto
   color: white
   shape: rounded
+  shadow: true
   arrange: center
   space_inside: top bottom 14
   children:
@@ -150,7 +151,7 @@ cell:
   text: ""
   text_style: 46, bold
   arrange: center
-  space_between: 10
+  space_around: 5
   on_tap: make_move(cell)
 
 make_move(target):
@@ -206,7 +207,7 @@ new_game():
    The card of the player whose turn it is lights up. #>
 scoreboard:
   size: max, auto
-  arrange: center
+  arrange: row, center
   space_between: 10
   children:
     score_card("X", x_wins, violet, violet_soft)
@@ -217,6 +218,7 @@ score_card(label, value, accent, glow):
   size: 30, auto
   color: glow if (label == current_player and not game_over) else white
   shape: rounded
+  shadow: true
   arrange: center
   space_inside: top bottom 12
   children:

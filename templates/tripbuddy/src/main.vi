@@ -75,11 +75,26 @@ main home:
 top_bar:
   size: max, auto
   arrange: row, spread
-  space_inside: top 12, left right 20, bottom 4
+  space_inside: top 10, left right 20, bottom 4
   children:
-    app_name:
-      text: "✈️ {{app_name}}"
-      text_style: 15, bold, accent
+    brand:
+      size: 70, auto
+      arrange: row, left
+      space_between: 10
+      children:
+        brand_badge:
+          size: 13
+          shape: rounded
+          color: accent
+          arrange: center
+          spoken: empty
+          children:
+            brand_icon:
+              icon: plane
+              text_style: 18, on_accent
+        app_name:
+          text: "{{app_name}}"
+          text_style: 18, bold, ink
     settings_button:
       icon: settings
       space_inside: 10
@@ -98,36 +113,41 @@ tabs:
     journal_page
     play_page
 
+<# The tab bar: line icons, and the open tab's icon filled on a soft pill #>
 tab_bar:
   size: max, auto
   arrange: row, spread
   color: card
-  space_inside: top 8, bottom 14, left right 12
+  shadow: true
+  space_inside: top 8, bottom 16, left right 8
   children:
-    tab_button("trips", "🧳", { english: "Trips", yoruba: "Ìrìn", french: "Voyages" })
-    tab_button("map", "🗺️", { english: "Map", yoruba: "Máàpù", french: "Carte" })
-    tab_button("money", "💰", { english: "Money", yoruba: "Owó", french: "Argent" })
-    tab_button("journal", "📔", { english: "Journal", yoruba: "Ìwé", french: "Journal" })
-    tab_button("play", "🎮", { english: "Play", yoruba: "Eré", french: "Jouer" })
+    tab_button("trips", "suitcase", { english: "Trips", yoruba: "Ìrìn", french: "Voyages" })
+    tab_button("map", "map", { english: "Map", yoruba: "Máàpù", french: "Carte" })
+    tab_button("money", "wallet", { english: "Money", yoruba: "Owó", french: "Argent" })
+    tab_button("journal", "journal", { english: "Journal", yoruba: "Ìwé", french: "Journal" })
+    tab_button("play", "game", { english: "Play", yoruba: "Eré", french: "Jouer" })
 
-tab_button(name, emoji, label):
+tab_button(name, symbol, label):
   size: 20, auto
   arrange: center
-  space_between: 2
+  space_between: 4
   spoken: label
   on_tap: open_tab(name)
   children:
-    tab_emoji(emoji)
-    tab_label(name, label)
-
-tab_emoji(emoji):
-  text: emoji
-  text_style: 22
-  spoken: empty
-
-tab_label(name, label):
-  text: label
-  text_style: 11, bold, accent if (current_tab == name) else muted
+    tab_pill:
+      size: auto, auto
+      shape: circle
+      space_inside: top bottom 4, left right 18
+      color: accent_soft if (current_tab == name) else card
+      animate: 0.2 seconds
+      children:
+        tab_icon:
+          icon: "{symbol}_filled" if (current_tab == name) else symbol
+          text_style: 22, accent if (current_tab == name) else muted
+          spoken: empty
+    tab_label:
+      text: label
+      text_style: 11, bold, accent if (current_tab == name) else muted
 
 <# A travel tip that slides down when the phone is shaken #>
 tip_toast:
@@ -138,7 +158,17 @@ tip_toast:
   size: 90, auto
   color: ink
   shape: rounded
+  shadow: true
+  arrange: row
   space_inside: 16
+  space_between: 12
   space_around: top 40
-  text: "💡 {tip_now}"
-  text_style: 15, page
+  children:
+    tip_icon:
+      icon: bulb_filled
+      text_style: 22, gold
+      spoken: empty
+    tip_text:
+      size: 85, auto
+      text: tip_now
+      text_style: 15, page

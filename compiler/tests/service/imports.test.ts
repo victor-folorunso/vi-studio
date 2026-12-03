@@ -89,3 +89,31 @@ describe('config in its own file (src/config.vi)', () => {
     expect(S.getCompletions(doc, { line: 2, col: 16 }).map((c) => c.label)).toContain('name');
   });
 });
+
+describe('a container inside another', () => {
+  it('knows the parent\'s parameters and repeat item', () => {
+    const src = 'tabs = [{ label: "A" }]\n\nmain app:\n  children:\n    tab("X")\n    rows\n\ntab(label):\n  children:\n    words:\n      text: label\n\nrows:\n  repeat: t in tabs\n  children:\n    line:\n      text: "{index} {t.label}"\n';
+    const d = S.createDocument(src);
+    expect(d.diagnostics).toEqual([]);
+    expect(S.getHover(d, { line: 11, col: 13 })!.contents).toContain('parameter of tab');
+    expect(S.getDefinition(d, { line: 11, col: 13 })).toEqual([{ range: expect.objectContaining({ line: 8, col: 5 }) }]);
+    expect(S.getHover(d, { line: 17, col: 16 })!.contents).toContain('Which copy');
+  });
+});
+
+describe('names from config and themes in another file', () => {
+  it('languages, themes and products resolve; built-in words are not unknown', () => {
+    const fs: Record<string, string> = {
+      'src/config.vi': 'config:\n  name: "A"\n  text_size: follow_phone\n  languages: english, yoruba\n  products: pro\n',
+      'src/theme.vi': 'themes:\n  light:\n    paper: white\n  dark:\n    paper: black\n',
+      'src/main.vi': 'go():\n  use_language(yoruba)\n  use_theme(dark)\n  go_to(home, fade)\n\nmain home:\n  text: "Pro" if (owns(pro)) else "Free"\n  on_tap: go()\n',
+    };
+    const d = S.createDocument(fs['src/main.vi'], { fileName: 'src/main.vi', files: fs, listFiles: () => Object.keys(fs) });
+    expect(S.getHover(d, { line: 2, col: 17 })!.contents).toContain('language');
+    expect(S.getDefinition(d, { line: 3, col: 14 })).toEqual([{ range: expect.objectContaining({ line: 4, col: 3 }), file: 'src/theme.vi' }]);
+    expect(S.getHover(d, { line: 7, col: 26 })!.contents).toContain('product');
+    expect(S.getSemanticTokens(d).filter((t) => t.modifiers?.includes('unknown'))).toEqual([]);
+    const cfg = S.createDocument(fs['src/config.vi'], { fileName: 'src/config.vi', library: true, files: fs, listFiles: () => Object.keys(fs) });
+    expect(S.getSemanticTokens(cfg).filter((t) => t.modifiers?.includes('unknown'))).toEqual([]);
+  });
+});

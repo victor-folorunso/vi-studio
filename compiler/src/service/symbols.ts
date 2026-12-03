@@ -78,6 +78,8 @@ export interface Sym {
   isMain?: boolean;
   /** A colour named in `themes:` (one per name, whichever theme comes first). */
   isThemeColour?: boolean;
+  /** A theme, a language or a product: a name `use_theme()`, `use_language()`, `buy()` take. */
+  wordOf?: 'theme' | 'language' | 'product';
   /** Comment directly above the definition. */
   doc?: string;
   /** Defined in another file of the project (imported); its locations are in that file. */
@@ -143,7 +145,10 @@ export interface SymbolTable {
 
 /** `index`, `x` and `y` inside a container that has `repeat:` (the copy's number, column and row). */
 export function repeatWord(name: string, c: { container?: Sym | null }): boolean {
-  return (name === 'index' || name === 'x' || name === 'y') && !!c.container?.attributes?.some((a) => a.name === 'repeat');
+  if (name !== 'index' && name !== 'x' && name !== 'y') return false;
+  // this container repeats, or one it is written inside does
+  for (let k = c.container ?? null; k; k = k.parent ?? null) if (k.attributes?.some((a) => a.name === 'repeat')) return true;
+  return false;
 }
 
 const VALUE_WORDS: ReadonlySet<string> = new Set([
@@ -153,6 +158,9 @@ const VALUE_WORDS: ReadonlySet<string> = new Set([
   ...FONTS.map((v) => v.name),
   ...DIRECTIONS.map((v) => v.name),
   ...ICONS,
+  ...ICONS.map((i) => `${i}_filled`),
+  // go_to(x, fade), shake(screen), config text_size: follow_phone
+  'fade', 'slide', 'none', 'screen', 'follow_phone',
 ]);
 export const BUILTIN_NAMES: ReadonlySet<string> = new Set(BUILTINS.map((b) => b.name));
 
@@ -343,6 +351,30 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
     }
   }
 
+  // Theme, language and product names (`use_theme(dark)`, `use_language(yoruba)`, `buy(pro)`),
+  // from this file or another one.
+  /** The project's JavaScript exports (`src/js/*.tsx`), used like Vi names. */
+  const jsNames = new Set([...(program.js ?? []), ...(external?.js ?? [])].map((x) => x.name));
+  const words = new Map<string, Sym>();
+  const word = (name: string, wordOf: 'theme' | 'language' | 'product', decl: Loc, full: Loc, file: boolean): void => {
+    if (words.has(name)) return;
+    const s: Sym = file
+      ? { id: nextId++, name, kind: 'variable', decl, full, file: decl.file, wordOf }
+      : mk(name, 'variable', decl, full, { wordOf });
+    words.set(name, s);
+  };
+  for (const [themes, file] of [[program.themes, false], [external?.themes, true]] as const) {
+    for (const th of themes?.children ?? []) word(th.name, 'theme', th.nameLoc, th.loc, file);
+  }
+  for (const [cfg, file] of [[program.config, false], [external?.config, true]] as const) {
+    for (const a of cfg?.attributes ?? []) {
+      const kind = a.name === 'languages' ? 'language' : a.name === 'products' ? 'product' : null;
+      if (!kind) continue;
+      const items = a.value.kind === 'array' ? a.value.elements : [a.value];
+      for (const el of items) if (el.kind === 'var') word(el.name, kind, el.loc, el.loc, file);
+    }
+  }
+
   // ── Resolution ───────────────────────────────────────
 
   const resolveFn = (from: Sym | null, name: string): Sym | null => {
@@ -394,7 +426,9 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
       symOcc(e.loc, e.name, sym);
       return sym;
     }
-    if (c.keywords || VALUE_WORDS.has(e.name)) occ({ loc: e.loc, name: e.name, role: 'value', attr: c.attr });
+    const w = words.get(e.name);
+    if (w && !c.keywords) symOcc(e.loc, e.name, w);
+    else if (c.keywords || VALUE_WORDS.has(e.name)) occ({ loc: e.loc, name: e.name, role: 'value', attr: c.attr });
     else if (repeatWord(e.name, c)) occ({ loc: e.loc, name: e.name, role: 'repeat' });
     else occ({ loc: e.loc, name: e.name, role: 'unknown', attr: c.attr });
     return null;
@@ -473,7 +507,7 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
           else if (fn) {
             symOcc(e.callee.loc, name, fn, { call: true });
             pushCall(fn, e.args, c);
-          } else if (BUILTIN_NAMES.has(name)) occ({ loc: e.callee.loc, name, role: 'builtin', call: true });
+          } else if (BUILTIN_NAMES.has(name) || jsNames.has(name)) occ({ loc: e.callee.loc, name, role: 'builtin', call: true });
           else occ({ loc: e.callee.loc, name, role: 'unknown', call: true });
         } else expr(e.callee, c);
         const ac = { ...c, keywords: false };
@@ -604,6 +638,7 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
           else {
             const s = resolveVar(e.name, c);
             if (s) symOcc(e.loc, e.name, s);
+            else if (jsNames.has(e.name)) occ({ loc: e.loc, name: e.name, role: 'builtin' });
             else occ({ loc: e.loc, name: e.name, role: 'unknown', attr: 'children' });
           }
           return;
@@ -614,7 +649,8 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
             if (t) {
               symOcc(e.callee.loc, e.callee.name, t, { call: true });
               pushCall(t, e.args, c);
-            } else occ({ loc: e.callee.loc, name: e.callee.name, role: 'unknown', attr: 'children', call: true });
+            } else if (jsNames.has(e.callee.name)) occ({ loc: e.callee.loc, name: e.callee.name, role: 'builtin', call: true });
+            else occ({ loc: e.callee.loc, name: e.callee.name, role: 'unknown', attr: 'children', call: true });
             for (const a of e.args) expr(a, c);
             return;
           }
@@ -644,8 +680,8 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
   const walkContainer = (s: Sym, outer: Scope | null): void => {
     symOcc(s.decl, s.name, s, { decl: true, write: true });
     const def = s.def!;
-    const scope = newScope(null, null, s, s.full, s.decl.line);
-    void outer;
+    // a container written inside another sees its values (params, the repeat item, …), like the codegen
+    const scope = newScope(outer, null, s, s.full, s.decl.line);
     s.scope = scope;
     const c: WCtx = { scope, container: s, fn: null };
     const bindings = findBindings(def.attributes, []);

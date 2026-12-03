@@ -19,6 +19,11 @@
   $effect(() => {
     if (flags.newProject) {
       busy = false;
+      if (flags.newProjectTemplate) {
+        template = flags.newProjectTemplate;
+        name = template === 'blank' ? 'my-app' : `my-${template}`;
+        flags.newProjectTemplate = '';
+      }
       try {
         parent = localStorage.getItem(LOC_KEY) ?? parent;
       } catch {
@@ -116,7 +121,7 @@
   .row { display: flex; gap: 6px; }
   .row .field { flex: 1; }
   .err { color: var(--red); font-size: 11.5px; }
-  .hint { color: var(--text-3); font-size: 11px; word-break: break-all; }
+  .hint { color: var(--text-3); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
   .tpls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .tpl { display: grid; grid-template-columns: 24px 1fr; grid-template-rows: auto auto auto; column-gap: 8px; text-align: left; padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); }
   .tpl i { grid-row: span 3; font-size: 20px; color: var(--text-2); align-self: center; }
@@ -125,6 +130,7 @@
   .tpl code { font-family: var(--mono); font-size: 10px; color: var(--text-3); opacity: 0.8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tpl.on { border-color: var(--ai-edge); background: var(--ai-deep); }
   .tpl.on i { color: var(--ai-bright); }
+  .tpl.on small, .tpl.on code { color: var(--text-2); }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   .about { align-items: center; text-align: center; gap: 10px; }
   .about p { font-size: 13px; color: var(--text-2); }

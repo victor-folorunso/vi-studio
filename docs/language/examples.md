@@ -118,6 +118,7 @@ main home:
   reset_link:
     text: "Start over"
     text_style: muted, underline
+    space_inside: 12, left right 16
     on_tap: start_over()
 
 <# The two spaces share the free height: the card floats in the middle
@@ -463,14 +464,17 @@ input_bar:
   size: max, auto
   color: white
   shape: rounded
+  shadow: true
+  arrange: row, center
   space_inside: 8
+  space_between: 8
   children:
     new_task
     add_button
 
 new_task:
   input: "Add a task…"
-  size: 84, auto
+  size: max, auto
   on_submit: add_from_input()
 
 add_button:
@@ -496,8 +500,10 @@ task_row(tasks):
   size: max, auto
   color: white
   shape: rounded
-  space_between: 10
-  space_inside: 14
+  shadow: true
+  arrange: row, center
+  space_between: 8
+  space_inside: 10
   children:
     check(task)
     task_text(task)
@@ -506,21 +512,22 @@ task_row(tasks):
     left: delete_task(task)
 
 check(task):
-  icon: "check_circle" if (task.done) else "circle_outline"
-  size: 10, auto
+  icon: "check_circle_filled" if (task.done) else "circle_outline"
+  space_inside: 10
   text_style: 26, violet if (task.done) else faint
   spoken: "Mark as not done" if (task.done) else "Mark as done"
   on_tap: toggle_task(task)
 
 task_text(task):
-  size: 74, auto
+  size: max, auto
+  space_inside: top bottom 12
   text: task.text
   text_style: 17, "strikethrough" if (task.done) else "normal", muted if (task.done) else ink
   on_tap: toggle_task(task)
 
 delete_button(task):
   icon: "close"
-  size: 10, auto
+  space_inside: 12
   text_style: 20, faint
   spoken: "Delete task"
   on_tap: delete_task(task)
@@ -667,6 +674,7 @@ board:
   size: max, auto
   color: white
   shape: rounded
+  shadow: true
   arrange: center
   space_inside: top bottom 14
   children:
@@ -680,7 +688,7 @@ cell:
   text: ""
   text_style: 46, bold
   arrange: center
-  space_between: 10
+  space_around: 5
   on_tap: make_move(cell)
 
 make_move(target):
@@ -736,7 +744,7 @@ new_game():
    The card of the player whose turn it is lights up. #>
 scoreboard:
   size: max, auto
-  arrange: center
+  arrange: row, center
   space_between: 10
   children:
     score_card("X", x_wins, violet, violet_soft)
@@ -747,6 +755,7 @@ score_card(label, value, accent, glow):
   size: 30, auto
   color: glow if (label == current_player and not game_over) else white
   shape: rounded
+  shadow: true
   arrange: center
   space_inside: top bottom 12
   children:

@@ -256,11 +256,20 @@ function ConsoleScreen({ run }: ViConsoleProps) {
 const source = (v: unknown): ImageSourcePropType | undefined =>
   typeof v === 'number' ? v : typeof v === 'string' && /^https?:/.test(v) ? { uri: v } : undefined;
 
+/** Vi Studio's web preview reloaded this app after an edit (?vi_b=…): no splash, it is not a launch. */
+function afterEdit(): boolean {
+  try {
+    return Platform.OS === 'web' && new URLSearchParams(window.location.search).has('vi_b');
+  } catch {
+    return false;
+  }
+}
+
 /** config.splash: { color, text, time (seconds, default 2), logo, image }. */
 function Splash({ splash }: { splash: unknown }) {
   const s = (splash && typeof splash === 'object' ? normalize(splash as Record<string, unknown>) : null) as Record<string, unknown> | null;
   const seconds = Number(s?.time ?? 2);
-  const [shown, setShown] = useState(!!s);
+  const [shown, setShown] = useState(!!s && !afterEdit());
   useEffect(() => {
     if (!s) return;
     const t = setTimeout(() => setShown(false), (Number.isFinite(seconds) ? Math.max(0, seconds) : 2) * 1000);

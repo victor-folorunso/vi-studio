@@ -59,12 +59,14 @@ function linkExternal(program: Program, opts: DocumentOptions): { linked: Progra
   const own = new Set([...program.variables, ...program.functions, ...program.containers]);
   const shown = (x: { name: string }) => !own.has(x as never);
   const external: Program = {
-    imports: [], main: null, config: null,
+    // another file's config: (its languages and products are names here too)
+    imports: [], main: null, config: program.config ? null : r.program.config ?? null,
     variables: r.program.variables.filter(shown),
     functions: r.program.functions.filter(shown),
     containers: r.program.containers.filter(shown),
     // another file's themes: (only one file may have one)
     themes: program.themes ? null : r.program.themes ?? null,
+    js: r.program.js ?? [],
   };
   const read = typeof opts.files === 'function' ? opts.files : (p: string) => (opts.files as Record<string, string>)[p];
   const lines = new Map<string, string[]>();

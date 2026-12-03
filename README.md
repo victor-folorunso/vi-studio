@@ -1,17 +1,74 @@
-# Vi (2027)
+# Vi
 
-Vi is a small language for building app screens. A `.vi` file compiles to a
-**React Native (Expo)** app that runs on Android, iOS and the web.
+**Vi should become the fastest and clearest way to build polished React Native app interfaces,
+while still giving developers access to the entire React Native ecosystem.**
 
-**Vi Studio** is its desktop IDE. You write Vi on the left and see the app live in a phone
-frame on the right. Scanning a QR code opens it on your phone in Expo Go. Click anything on the
-phone (Inspect) to jump to its code, drag it somewhere else (Move), build for the stores in
-Expo's cloud, and ask the local Assistant (Ctrl+I) for help.
+And it is built for the everyday student. You don't need a powerful computer, a paid tool or years
+of experience to make an app: Vi Studio runs on the desktop, in any web browser, and on your phone,
+and every one of them builds real apps. Write a few lines of Vi on a phone in a classroom and the
+app runs right there.
 
-## Use it in a browser
+<p align="center">
+  <img src="docs/media/live-edit.webp" alt="Changing the title in Vi Studio and the app updating at once" width="760">
+</p>
+
+A `.vi` file says what the screen looks like and what it does, in words close to how you'd describe
+it. Vi compiles it to a **React Native (Expo)** app for Android, iOS and the web. Nothing is hidden:
+the output is ordinary React Native, and when you need something Vi doesn't have, a `.tsx` file in
+your project joins the app and any React Native package is one import away.
+
+```vi
+count = 0
+
+main home:
+  color: white
+  arrange: center
+  space_between: 16
+  children:
+    big_number
+    plus_button
+
+  big_number:
+    text: "{count}"
+    text_style: 72, bold, purple
+
+  plus_button:
+    size: 20
+    color: purple
+    shape: circle
+    arrange: center
+    on_tap: count = count + 1
+    children:
+      plus_icon
+
+    plus_icon:
+      icon: plus
+      color: white
+```
+
+## Vi Studio
+
+Vi Studio is where you write Vi. Code on the left, your app running live in a phone on the right.
+
+- **It updates as you type.** No build step, no reload button.
+- **Inspect** anything on the phone to jump to its code. Its spaces are drawn in colour: the space
+  inside in green, around in orange, between children in purple.
+- **Move** things by dragging them on the phone; the code follows.
+- **Scan a QR code** to open the app on your own phone in Expo Go.
+- **Store builds** for Google Play and the App Store in Expo's cloud, and a local **Assistant** (Ctrl+I).
+- **36 lessons** built in, from your first screen to timers, sound, screens and store builds.
+
+<p align="center">
+  <img src="docs/media/trip-buddy-tour.webp" alt="Trip Buddy, an example app written in Vi: trips, money, journal and a game" width="300">
+  &nbsp;&nbsp;
+  <img src="docs/media/inspector.webp" alt="Inspect draws a container's spaces in colour" width="300">
+</p>
+
+## Use it in a browser or on your phone
 
 **[victor-folorunso.github.io/vi-studio](https://victor-folorunso.github.io/vi-studio/)** runs Vi Studio in
-any browser, phones included, with nothing to install. Projects are saved in that browser; download
+any browser, phones included, with nothing to install: open it on your phone and build an app
+right there. Projects are saved in that browser; download
 one (File → Download Project) to keep a copy or to open it in the desktop app. The terminal, Git,
 store builds and the Assistant need the desktop app. See `docs/studio/WEB.md`.
 
@@ -25,40 +82,22 @@ The installer isn't code-signed yet, so Windows may show **"Windows protected yo
 **More info → Run anyway**. A few antivirus engines also flag new unsigned installers by guesswork.
 All the code that goes into the installer is in this repository, so you can read it or build it yourself.
 
-## Templates
+## Examples
 
-New projects start from a template (Blank, Counter, To-do, Tic-tac-toe, the game Comet Glide, and
-Trip Buddy, a big travel app that uses most of the language), already split into files the way the
-lessons teach:
+New Project starts from an example, and the welcome page shows them all: Counter, To-do,
+Tic-tac-toe, the game Comet Glide, and **Trip Buddy**, a big travel app (tabs, a map, live weather
+and exchange rates, themes, three languages and a game) that uses most of the language. Each is
+split into files the way the lessons teach:
 
 ```
-main.vi        the main screen: imports the rest
 config.vi      app name, version, icon, splash screen
+main.vi        the main screen
 theme.vi       colours
 tasks.vi       the data and the functions that change it
 components/    one file per piece of the screen
 ```
 
-```vi
-count = 0
-
-increment():
-  count = count + 1
-
-main app:
-  width: max
-  height: max
-  children: [display, btn]
-
-display:
-  text_content: "Count: {count}"
-  text_font_size: 32
-
-btn:
-  type: button
-  text_content: "+"
-  on_click: increment()
-```
+Every file in `src/` sees the others, so nothing needs importing.
 
 ## Folders
 

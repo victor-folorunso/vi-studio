@@ -89,4 +89,4 @@ export const palette = new PaletteStore();
 export type SidebarView = 'explorer' | 'search' | 'learn' | 'problems' | 'scm' | 'assistant';
 
 /** Small shared flags for popovers/wizards. */
-export const flags = $state({ qrOpen: false, newProject: false, about: false, notificationsOpen: false });
+export const flags = $state({ qrOpen: false, newProject: false, /** Template the New Project dialog opens with (an Examples card). */ newProjectTemplate: '', about: false, notificationsOpen: false });

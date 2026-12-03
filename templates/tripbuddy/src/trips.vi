@@ -42,10 +42,13 @@ countdown(t):
     return { english: "on the trip now", yoruba: "ìrìn àjò ń lọ", french: "en voyage" }
   return { english: "done", yoruba: "ó ti parí", french: "terminé" }
 
+months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+<# "18 Apr – 23 Apr · 5 nights" #>
 trip_dates(t):
   start = trip_date(t)
   finish = start + t.nights days
-  return "{start.weekday} {start.date} to {finish.date}"
+  return "{start.day} {months[start.month - 1]} – {finish.day} {months[finish.month - 1]} · {t.nights} nights"
 
 packed_count(t):
   n = 0
@@ -91,21 +94,41 @@ get_weather(t):
   weather = empty
   weather = load("https://api.open-meteo.com/v1/forecast?latitude={t.lat}&longitude={t.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto", 10 seconds)
 
-<# What the weather code means (WMO codes) #>
+<# What the weather code means (WMO codes), in words and as an icon #>
 sky_words(code):
   if (code == 0):
-    return "☀️ Clear"
+    return "Clear"
   if (code <= 3):
-    return "⛅ Partly cloudy"
+    return "Partly cloudy"
   if (code <= 48):
-    return "🌫️ Fog"
+    return "Fog"
   if (code <= 67):
-    return "🌧️ Rain"
+    return "Rain"
   if (code <= 77):
-    return "❄️ Snow"
+    return "Snow"
   if (code <= 82):
-    return "🌦️ Showers"
-  return "⛈️ Storms"
+    return "Showers"
+  return "Storms"
+
+sky_icon(code):
+  if (code == 0):
+    return "sun"
+  if (code <= 3):
+    return "partly_sunny"
+  if (code <= 48):
+    return "cloud"
+  if (code <= 67):
+    return "rain"
+  if (code <= 77):
+    return "snow"
+  if (code <= 82):
+    return "rain"
+  return "storm"
+
+weather_icon():
+  if (weather == empty):
+    return "cloud"
+  return sky_icon(weather.current.weather_code)
 
 weather_line():
   if (weather == empty):
