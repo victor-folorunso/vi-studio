@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Vi or Vi Studio doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! Short and concrete is perfect.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Vi code that shows it
+      description: The smallest piece of Vi that shows the problem, if there is one.
+      render: vi
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - Website (in a browser on a computer)
+        - Website (on a phone)
+        - Desktop app (Windows)
+        - On a phone in Expo Go
+        - A store build (Android / iOS)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Help → About in Vi Studio, or "website".
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots or error messages

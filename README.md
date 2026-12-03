@@ -1,4 +1,19 @@
-# Vi
+# Vi: build real mobile apps, even from your phone
+
+[![Latest release](https://img.shields.io/github/v/release/victor-folorunso/vi-studio?label=download)](https://github.com/victor-folorunso/vi-studio/releases/latest)
+[![Try it in your browser](https://img.shields.io/badge/try%20it-in%20your%20browser-6D4AFF)](https://victor-folorunso.github.io/vi-studio/)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Good first issues](https://img.shields.io/github/issues/victor-folorunso/vi-studio/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/victor-folorunso/vi-studio/labels/good%20first%20issue)
+
+**Vi is a beginner-friendly programming language for building mobile apps.** It compiles to
+**React Native (Expo)**, so one Vi project runs on **Android, iOS and the web**. **Vi Studio** is its
+free, open-source IDE for the desktop, the web browser and your phone, with a live app preview,
+built-in lessons and store builds.
+
+**[Try it in your browser](https://victor-folorunso.github.io/vi-studio/)** ·
+**[Download for Windows](https://github.com/victor-folorunso/vi-studio/releases/latest)** ·
+**[Learn the language](docs/language/guide.md)** ·
+**[Contribute](CONTRIBUTING.md)**
 
 **Vi should become the fastest and clearest way to build polished React Native app interfaces,
 while still giving developers access to the entire React Native ecosystem.**
@@ -128,3 +143,15 @@ cd studio && npm run build:web     # the website into studio/build-web (GitHub A
 node docs/tools/build-examples.mjs # examples.md from templates/
 node docs/tools/build-learn.mjs    # docs/learn from docs/language
 ```
+
+## Contributing
+
+Vi is open source and welcomes help of every size: fixing bugs, polishing examples, writing
+lessons, translating, or just telling us what confused you. Start with the
+**[good first issues](https://github.com/victor-folorunso/vi-studio/labels/good%20first%20issue)** and the
+**[contributing guide](CONTRIBUTING.md)**, which has the setup commands. Please read the
+[Code of Conduct](CODE_OF_CONDUCT.md); security problems go to [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). Use Vi, Vi Studio and the apps you make with them for anything, including commercial apps.

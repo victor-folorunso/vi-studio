@@ -36,7 +36,7 @@
         <i class="ti ti-book"></i><span>{learn.readCount ? 'Continue learning' : 'Start learning'}</span><small>{learn.readCount} / {LESSONS.length} lessons</small>
       </button>
       {#if isWeb}
-        <p class="note"><i class="ti ti-world"></i> <span>Vi Studio on the web. Your projects are saved in this browser only: download a project to keep a copy or to open it on another device. The terminal, Git, store builds and the AI assistant are in the <a href="https://github.com/victor-folorunso/vi-studio/releases/latest" target="_blank" rel="noopener">desktop app</a>.</span></p>
+        <p class="note"><i class="ti ti-world"></i> <span>Vi Studio on the web. Your projects are saved in this browser only: download a project to keep a copy or to open it on another device. The terminal, Git, store builds and the AI assistant are in the <a href="https://github.com/victor-folorunso/vi-studio/releases/latest" target="_blank" rel="noopener">desktop app</a>. Vi is open source: <a href="https://github.com/victor-folorunso/vi-studio" target="_blank" rel="noopener">help build it on GitHub</a>.</span></p>
       {/if}
       {#if preview.node && !preview.node.node}
         <p class="warn"><i class="ti ti-alert-triangle"></i> Node.js was not found. The live preview needs Node.js LTS from nodejs.org.</p>

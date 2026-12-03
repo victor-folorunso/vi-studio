@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Try Vi Studio in your browser
+    url: https://victor-folorunso.github.io/vi-studio/
+    about: Nothing to install. The lessons are built in (Help → Start learning).
+  - name: Language guide
+    url: https://github.com/victor-folorunso/vi-studio/blob/main/docs/language/guide.md
+    about: How Vi works, with examples.
+  - name: Contributing guide
+    url: https://github.com/victor-folorunso/vi-studio/blob/main/CONTRIBUTING.md
+    about: How to set up the project and send a pull request.

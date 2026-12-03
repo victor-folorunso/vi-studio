@@ -1,0 +1,21 @@
+name: Idea or feature
+description: Something Vi or Vi Studio should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to build or do?
+      description: Start from the app or the task, not the solution. "I want a list that loads more when I scroll to the end."
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How could it look in Vi?
+      description: Optional. A few lines of the Vi you'd like to write.
+      render: vi
+  - type: textarea
+    id: now
+    attributes:
+      label: What do you do today instead?
