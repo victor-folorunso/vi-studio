@@ -143,7 +143,48 @@ main page:
 - `scroll` makes the container scroll when its children don't fit.
 
 Vi works out the rest. You never say which axis is "main"; `bottom right` means the bottom right
-corner whichever way the children run. Try every combination here:
+corner whichever way the children run.
+
+Picture the container as a box and its children as a small stack. The **spot** says where in the box
+the stack sits; the first word is up or down, the second is left or right:
+
+```text
+ arrange: center         arrange: top center
+┌───────────────┐       ┌───────────────┐
+│               │       │     [ A ]     │
+│     [ A ]     │       │     [ B ]     │
+│     [ B ]     │       │     [ C ]     │
+│     [ C ]     │       │               │
+│               │       │               │
+└───────────────┘       └───────────────┘
+
+ arrange: bottom right   arrange: row, center
+┌───────────────┐       ┌───────────────┐
+│               │       │               │
+│               │       │               │
+│          [ A ]│       │ [A]  [B]  [C] │
+│          [ B ]│       │               │
+│          [ C ]│       │               │
+└───────────────┘       └───────────────┘
+```
+
+The **spread** shares out the free space instead of grouping the children at one spot: `spread`
+puts it only between them, `even` puts it around them too.
+
+```text
+ arrange: spread         arrange: even
+┌───────────────┐       ┌───────────────┐
+│     [ A ]     │       │               │
+│               │       │     [ A ]     │
+│               │       │               │
+│     [ B ]     │       │     [ B ]     │
+│               │       │               │
+│               │       │     [ C ]     │
+│     [ C ]     │       │               │
+└───────────────┘       └───────────────┘
+```
+
+Try every combination here:
 
 ```vi-demo
 arrange

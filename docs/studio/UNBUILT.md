@@ -4,6 +4,8 @@ The last build was `Vi Studio_0.3.1_x64-setup.exe` (5.5 MiB, 3 Dec 2026; also an
 
 Not built yet:
 
-- (nothing)
+- A loading screen (the Vi mark and a moving bar) shows while Studio starts, instead of a black window.
+- Monaco's harmless "Canceled" errors no longer reach the console when an editor closes.
+- The guide and the Arrange lesson show pictures of `arrange:` (spots and spreads).
 
 Rebuild only when the owner says so. Then clear this list.

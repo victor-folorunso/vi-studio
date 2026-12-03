@@ -19,10 +19,39 @@
     <link rel="canonical" href="https://victor-folorunso.github.io/vi-studio/" />
     <style>
       html, body { height: 100%; overflow: hidden; background: #010106; }
+      /* Shown while the app's code downloads; the app removes it once it has drawn. */
+      #vi-boot {
+        position: fixed; inset: 0; z-index: 2147483647; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 18px; background: #010106;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #c9c0ff;
+        transition: opacity .35s ease;
+      }
+      #vi-boot.gone { opacity: 0; pointer-events: none; }
+      #vi-boot svg { width: 64px; height: 64px; animation: vi-boot-float 1.6s ease-in-out infinite; }
+      #vi-boot b { font-size: 15px; font-weight: 600; letter-spacing: .3em; text-transform: lowercase; color: #ece8ff; }
+      #vi-boot .bar { width: 120px; height: 3px; border-radius: 3px; background: rgba(109, 74, 255, .2); overflow: hidden; }
+      #vi-boot .bar i { display: block; width: 40%; height: 100%; border-radius: 3px; background: #6d4aff; animation: vi-boot-slide 1.1s ease-in-out infinite; }
+      @keyframes vi-boot-float { 50% { transform: translateY(-6px); } }
+      @keyframes vi-boot-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) {
+        #vi-boot svg, #vi-boot .bar i { animation: none; }
+        #vi-boot .bar i { width: 100%; opacity: .6; }
+      }
     </style>
     %sveltekit.head%
   </head>
   <body>
+    <div id="vi-boot" role="status" aria-label="Vi Studio is loading">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <polygon points="14,20 106,20 60,102" fill="#6D4AFF" stroke="#6D4AFF" stroke-width="10" stroke-linejoin="round"/>
+        <rect x="32" y="30" width="56" height="12" rx="6" fill="#FFFFFF"/>
+        <rect x="44" y="50" width="32" height="12" rx="6" fill="#DCD2FF"/>
+        <rect x="53" y="70" width="14" height="11" rx="5.5" fill="#B9A8FF"/>
+      </svg>
+      <b>vi studio</b>
+      <div class="bar"><i></i></div>
+      <noscript>Vi Studio needs JavaScript turned on.</noscript>
+    </div>
     <div style="display: contents">%sveltekit.body%</div>
   </body>
 </html>

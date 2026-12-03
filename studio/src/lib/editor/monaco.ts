@@ -16,6 +16,16 @@ import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
   getWorker: () => new EditorWorker(),
 };
 
+// When an editor is closed, Monaco cancels its pending delays (hover, suggestions) by rejecting
+// their promises with a "Canceled" error that nothing waits for. It is expected and harmless, but
+// the browser reports it as an uncaught error and buries real ones. Hide only that error.
+if (typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e.reason as { name?: unknown; message?: unknown } | null;
+    if (r && r.name === 'Canceled' && r.message === 'Canceled') e.preventDefault();
+  });
+}
+
 export { monaco };
 export type Monaco = typeof monaco;
 

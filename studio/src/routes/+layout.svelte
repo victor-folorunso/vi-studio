@@ -14,7 +14,19 @@
   import '../css/keyframes.css';
   import '../css/studio.css';
 
+  import { onMount } from 'svelte';
+
   let { children } = $props();
+
+  // The loading screen from app.html: fade it out once Studio has drawn its first frame.
+  onMount(() => {
+    const boot = document.getElementById('vi-boot');
+    if (!boot) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      boot.classList.add('gone');
+      setTimeout(() => boot.remove(), 400);
+    }));
+  });
 </script>
 
 {@render children()}

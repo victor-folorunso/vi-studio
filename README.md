@@ -2,6 +2,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/victor-folorunso/vi-studio?label=download)](https://github.com/victor-folorunso/vi-studio/releases/latest)
 [![Try it in your browser](https://img.shields.io/badge/try%20it-in%20your%20browser-6D4AFF)](https://victor-folorunso.github.io/vi-studio/)
+[![Checks](https://github.com/victor-folorunso/vi-studio/actions/workflows/checks.yml/badge.svg)](https://github.com/victor-folorunso/vi-studio/actions/workflows/checks.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Good first issues](https://img.shields.io/github/issues/victor-folorunso/vi-studio/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/victor-folorunso/vi-studio/labels/good%20first%20issue)
 
