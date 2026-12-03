@@ -35,6 +35,27 @@ describe('language service across files', () => {
     ]);
   });
 
+  it('knows the colours named in the themes: of another file', () => {
+    const themes = 'themes:\n  light:\n    paper: white\n  dark:\n    paper: black\n';
+    const main = 'main home:\n  color: paper\n';
+    const fs = { 'src/theme.vi': themes, 'src/main.vi': main };
+    const d = S.createDocument(main, { fileName: 'src/main.vi', files: fs, listFiles: () => Object.keys(fs) });
+    expect(S.getDefinition(d, { line: 2, col: 11 })).toEqual([{ range: expect.objectContaining({ line: 3, col: 5 }), file: 'src/theme.vi' }]);
+    const h = S.getHover(d, { line: 2, col: 11 })!;
+    expect(h.contents).toContain('theme colour');
+    expect(h.contents).toContain('light, dark');
+    expect(S.getCompletions(d, { line: 2, col: 10 }).map((c) => c.label)).toContain('paper');
+  });
+
+  it('the outline lists only the names this file defines', () => {
+    const names = (xs: S.DocumentSymbol[]): string[] => xs.flatMap((x) => [x.name, ...names(x.children)]);
+    const all = names(S.getDocumentSymbols(doc));
+    expect(all).toContain('main_screen');
+    expect(all).not.toContain('card');
+    expect(all).not.toContain('greet');
+    expect(all).not.toContain('theme');
+  });
+
   it('does not rename names defined in another file', () => {
     expect(S.prepareRename(doc, { line: 3, col: 6 })).toBeNull();
   });

@@ -36,6 +36,11 @@ export function symbolMarkdown(st: DocState, t: SymbolTable, s: Sym): string {
       parts.push(`_${kindLabel(s)}_`);
       break;
     case 'variable':
+      if (s.isThemeColour) {
+        parts.push(code(s.name));
+        parts.push(`_theme colour${s.file ? ` · from ${s.file}` : ''}_`);
+        break;
+      }
       parts.push(code(`${s.name} = ${s.value ? short(textOf(st, s.value.loc), 80) : '…'}`));
       parts.push(`_state variable_ · \`${describeType(inferSym(t, s))}\``);
       break;

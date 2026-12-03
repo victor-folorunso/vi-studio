@@ -89,7 +89,8 @@ class EditorStore {
 
   constructor() {
     registerVi();
-    setFileUriResolver((file) => (this.#docs.has(file) ? uriFor(file) : null));
+    // a file that isn't open yet still has its address: the editor opener opens it (EditorPane)
+    setFileUriResolver((file) => uriFor(file));
     setLessonOpener((id) => this.openLesson(id));
     setRefactorHandler((model, edits, files) => this.#applyRefactor(model, edits, files));
   }

@@ -7,5 +7,6 @@ Not built yet:
 - The website version (docs/studio/WEB.md). The desktop app shares its code, so the next installer also gets: a phone layout when the window is narrower than 760 px (Files / Code / App / Output tabs), and no change otherwise.
 - The Trip Buddy template (New Project), and the fixes found while building it: `list = []` in a function type-checks; a dropdown (`place: below x`) stays on the screen; an input nobody has typed in has empty text; `focus()` waits for a field in a popup that is just appearing; tap-size warnings judge the settled size.
 - Scrolling containers (`arrange: scroll`) show no scroll bars, so the preview looks like a phone instead of drawing Windows' desktop scroll bars.
+- Go to Definition on a name from another project file opens that file, even when it isn't open in a tab, instead of jumping to the top of the current file. Theme colours named in `themes:` in another file (like `page` from theme.vi) now have hover, completion and Go to Definition. The breadcrumb and outline list only the current file's names.
 
 Rebuild only when the owner says so. Then clear this list.

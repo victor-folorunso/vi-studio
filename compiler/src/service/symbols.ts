@@ -76,6 +76,8 @@ export interface Sym {
   isBinding?: boolean;
   isForVar?: boolean;
   isMain?: boolean;
+  /** A colour named in `themes:` (one per name, whichever theme comes first). */
+  isThemeColour?: boolean;
   /** Comment directly above the definition. */
   doc?: string;
   /** Defined in another file of the project (imported); its locations are in that file. */
@@ -220,6 +222,27 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
     if (!vars.has(v.name)) vars.set(v.name, s);
   }
 
+  // Theme colours (`themes:` → `light:` → `page: white`): names used like any colour. A name is one
+  // symbol, declared in the first theme that has it; its doc lists the themes.
+  const themeColours = (t: ContainerDef | null | undefined, make: (name: string, decl: Loc, full: Loc) => Sym): void => {
+    if (!t) return;
+    const seen = new Map<string, string[]>();
+    for (const theme of t.children) {
+      for (const a of theme.attributes) {
+        const list = seen.get(a.name);
+        if (list) { list.push(theme.name); continue; }
+        seen.set(a.name, [theme.name]);
+        if (vars.has(a.name)) continue;
+        vars.set(a.name, make(a.name, a.nameLoc, a.loc));
+      }
+    }
+    for (const [name, themes] of seen) {
+      const s = vars.get(name);
+      if (s && s.isThemeColour) s.doc = `A theme colour, set in ${themes.join(', ')}. \`use_theme(name)\` switches between them.`;
+    }
+  };
+  themeColours(program.themes, (name, decl, full) => mk(name, 'variable', decl, full, { isThemeColour: true }));
+
   const buildFn = (def: FunctionDef, parent: Sym | null): Sym => {
     const isComp = parent === null && hasAttributeStmt(def);
     const s = mk(def.name, isComp ? 'parameterised_container' : 'function', def.nameLoc, def.loc, {
@@ -301,6 +324,8 @@ export function buildSymbols(program: Program, scanned: Scan, external: Program 
       containers.set(c.name, s);
     }
   }
+
+  if (external) themeColours(external.themes, (name, decl, full) => ({ id: nextId++, name, kind: 'variable', decl, full, file: decl.file, isThemeColour: true }));
 
   let config: Sym | null = null;
   if (program.config) {

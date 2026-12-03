@@ -27,7 +27,8 @@ export function documentSymbols(doc: ViDocument): DocumentSymbol[] {
   const t = symbolsOf(doc);
   const placed = new Set<Sym>();
   const listedByOther = new Set<Sym>();
-  const isContainer = (s: Sym) => s.kind === 'container' || s.kind === 'parameterised_container';
+  // only this file's own names: ones from other project files carry `file`
+  const isContainer = (s: Sym) => !s.file && (s.kind === 'container' || s.kind === 'parameterised_container');
   for (const s of t.syms) {
     if (!isContainer(s)) continue;
     for (const ch of childSyms(t, s)) if (ch !== s && !ch.parent) listedByOther.add(ch);
@@ -45,7 +46,7 @@ export function documentSymbols(doc: ViDocument): DocumentSymbol[] {
     };
     const kids: Sym[] = [];
     for (const l of s.locals?.values() ?? []) kids.push(l);
-    for (const ch of childSyms(t, s)) if (!ch.parent && !kids.includes(ch)) kids.push(ch);
+    for (const ch of childSyms(t, s)) if (!ch.parent && !ch.file && !kids.includes(ch)) kids.push(ch);
     for (const k of kids) {
       if (placed.has(k)) continue;
       node.children.push(containerNode(k));
@@ -72,8 +73,9 @@ export function documentSymbols(doc: ViDocument): DocumentSymbol[] {
   }
   // anything left (cycles, or only listed by containers that are themselves unplaced)
   for (const s of globalsInOrder) if (isContainer(s) && !placed.has(s)) top.push(containerNode(s));
-  for (const s of t.functions.values()) if (s.kind === 'function') top.push(fnNode(s));
+  for (const s of t.functions.values()) if (s.kind === 'function' && !s.file) top.push(fnNode(s));
   for (const v of t.vars.values()) {
+    if (v.file) continue;
     top.push({
       name: v.name,
       kind: 'variable',
@@ -111,7 +113,7 @@ export function documentSymbols(doc: ViDocument): DocumentSymbol[] {
 }
 
 function topLevel(t: SymbolTable): Sym[] {
-  const out = t.syms.filter((s) => !s.parent && (s.kind === 'container' || s.kind === 'parameterised_container'));
+  const out = t.syms.filter((s) => !s.parent && !s.file && (s.kind === 'container' || s.kind === 'parameterised_container'));
   out.sort((a, b) => cmpPos(a.decl.line, a.decl.col, b.decl.line, b.decl.col));
   return out;
 }

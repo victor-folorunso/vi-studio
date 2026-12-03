@@ -63,6 +63,8 @@ function linkExternal(program: Program, opts: DocumentOptions): { linked: Progra
     variables: r.program.variables.filter(shown),
     functions: r.program.functions.filter(shown),
     containers: r.program.containers.filter(shown),
+    // another file's themes: (only one file may have one)
+    themes: program.themes ? null : r.program.themes ?? null,
   };
   const read = typeof opts.files === 'function' ? opts.files : (p: string) => (opts.files as Record<string, string>)[p];
   const lines = new Map<string, string[]>();
