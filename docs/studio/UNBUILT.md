@@ -4,6 +4,6 @@ The last build was `Vi Studio_0.2.0_x64-setup.exe` (5.05 MiB, 3 Dec 2026; also a
 
 Not built yet:
 
-(nothing)
+- The website version (docs/studio/WEB.md). The desktop app shares its code, so the next installer also gets: a phone layout when the window is narrower than 760 px (Files / Code / App / Output tabs), and no change otherwise.
 
 Rebuild only when the owner says so. Then clear this list.

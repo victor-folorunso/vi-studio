@@ -1,6 +1,11 @@
 node_modules/
 /build/
+/build-web/
 /.svelte-kit/
 /package/
 .vite/
 /logs/
+
+# web player (scripts/build-player.mjs)
+.player-build/
+player-dist/

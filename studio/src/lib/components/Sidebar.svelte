@@ -45,8 +45,8 @@
   <button class="act" aria-label="Settings" title="Settings (Ctrl+,)" onclick={() => commands.run('view.settings')}><i class="ti ti-settings"></i></button>
 </div>
 
-{#if !layout.s.leftCollapsed}
-  <aside class="sidebar panel" style="width:{layout.s.leftWidth}px" aria-label={title}>
+{#if !layout.s.leftCollapsed || layout.mobile}
+  <aside class="sidebar panel" style={layout.mobile ? 'flex:1' : `width:${layout.s.leftWidth}px`} aria-label={title}>
     <div class="panel-head">
       <span class="panel-label">{title}</span>
       <button class="ib" title="Collapse side bar (Ctrl+B)" aria-label="Collapse side bar" onclick={() => layout.toggle('leftCollapsed')}><i class="ti ti-layout-sidebar-left-collapse"></i></button>

@@ -5,7 +5,7 @@
 import { viService } from '$lib/editor/vi-service';
 import { entryOf } from '$lib/editor/entry';
 import { service } from '@vi/compiler';
-import { api, isTauri, listen, pickFolder, pickFile, revealInOs, clipboardWrite, type ProjectInfo, type DirEntry } from '$lib/tauri';
+import { api, isTauri, isWeb, listen, pickFolder, pickFile, revealInOs, clipboardWrite, type ProjectInfo, type DirEntry } from '$lib/tauri';
 import { settings } from './settings.svelte';
 import { notify } from './ui.svelte';
 import { choice, dialogs, errMsg } from './dialogs.svelte';
@@ -105,7 +105,7 @@ class Workspace {
         const entry = entryOf((p) => viService.files.has(p));
         if (entry) await editor.openFile(entry, { pinned: true });
       }
-      if (settings.get<boolean>('preview.autoStart')) preview.start().catch(() => {});
+      if (isWeb || settings.get<boolean>('preview.autoStart')) preview.start().catch(() => {});
       return true;
     } catch (e) {
       notify.error(`Could not open the folder: ${errMsg(e)}`);
@@ -114,6 +114,7 @@ class Workspace {
   }
 
   async openFolderDialog() {
+    if (isWeb) return this.openProjectFile();
     try {
       const p = await pickFolder('Open Folder');
       if (p) await this.open(p);
@@ -124,6 +125,7 @@ class Workspace {
 
   /** Open File: opens the file's folder as the workspace (Studio works on folders), then the file. */
   async openFileDialog() {
+    if (isWeb) return this.openProjectFile();
     try {
       const p = await pickFile('Open File');
       if (p) await this.openExternalPath(p);
@@ -198,7 +200,7 @@ class Workspace {
       await this.syncViFiles(true);
       await this.syncAssets();
       await editor.openFile(entryOf((p) => viService.files.has(p)) ?? 'src/main.vi', { pinned: true });
-      if (settings.get<boolean>('preview.autoStart')) preview.start().catch(() => {});
+      if (isWeb || settings.get<boolean>('preview.autoStart')) preview.start().catch(() => {});
     } catch (e) {
       notify.error(errMsg(e));
     }
@@ -459,6 +461,62 @@ class Workspace {
     for (const [from] of moves) gone[from] = null;
     if (moves.size) viService.setFiles(gone);
     await this.syncViFiles(false, [...moves.values()]);
+  }
+
+  // ── On the web: projects saved in the browser, carried as .zip project files ──
+
+  /** Open a project file (.zip) or a .vi file as a new project saved in this browser. */
+  async openProjectFile() {
+    const web = await import('$lib/web/projectFile');
+    const [file] = await web.pickFiles('.zip,.vi,application/zip');
+    if (!file) return;
+    try {
+      const name = await web.importProjectFile(file);
+      await this.open(name, { restore: false });
+    } catch (e) {
+      notify.error(errMsg(e));
+    }
+  }
+
+  /** Download a saved project (the open one by default) as a .zip project file. */
+  async downloadProject(name = this.info?.name) {
+    if (!name) return;
+    try {
+      await (await import('$lib/web/projectFile')).downloadProject(name);
+    } catch (e) {
+      notify.error(errMsg(e));
+    }
+  }
+
+  /** Delete a project saved in this browser (after asking). */
+  async deleteSaved(name: string) {
+    const ok = await dialogs.confirm({ title: `Delete ${name} from this browser?`, message: 'Its files are removed for good. Download it first if you want to keep a copy.', okLabel: 'Delete', danger: true });
+    if (!ok) return;
+    try {
+      await (await import('$lib/web/backend')).deleteSavedProject(name);
+      await this.loadRecent();
+    } catch (e) {
+      notify.error(errMsg(e));
+    }
+  }
+
+  /** Add files from this device (images, sounds…) to a folder of the project. */
+  async uploadFiles(dest = this.targetDir()) {
+    if (!this.info) return;
+    const web = await import('$lib/web/projectFile');
+    const picked = await web.pickFiles('', true);
+    if (!picked.length) return;
+    try {
+      const out = await (await import('$lib/web/backend')).importFiles(picked, dest);
+      await this.loadDir(dest);
+      if (dest) await this.toggle(dest, true);
+      this.#allFiles = null;
+      await this.syncViFiles(false, out);
+      await this.syncAssets();
+      notify.info(`Added ${out.length} file${out.length === 1 ? '' : 's'} to ${dest || this.info.name}`);
+    } catch (e) {
+      notify.error(errMsg(e));
+    }
   }
 
   async importExternal(absPaths: string[], dest = this.targetDir()) {

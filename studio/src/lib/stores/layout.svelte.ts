@@ -55,7 +55,13 @@ function load(): LayoutState {
   return { ...layoutDefaults };
 }
 
+export type MobileView = 'files' | 'code' | 'app' | 'panel';
+
 class LayoutStore {
+  /** A phone-sized window: one view at a time, picked with the tab bar at the bottom. */
+  mobile = $state(false);
+  mobileView = $state<MobileView>('code');
+
   s = $state<LayoutState>(load());
 
   save() {

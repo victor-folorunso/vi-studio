@@ -5,7 +5,7 @@
   import { learn } from '$lib/stores/learn.svelte';
   import { LESSONS } from '$lib/learn/lessons';
   import { preview } from '$lib/stores/preview.svelte';
-  import { api, isTauri } from '$lib/tauri';
+  import { api, isWeb } from '$lib/tauri';
 </script>
 
 <div class="welcome">
@@ -17,25 +17,37 @@
     <div class="col">
       <h3>Start</h3>
       <button class="item" onclick={() => commands.run('file.newProject')}><i class="ti ti-sparkles"></i><span>New Project…</span><kbd>Ctrl+Alt+N</kbd></button>
-      <button class="item" onclick={() => commands.run('file.openFolder')}><i class="ti ti-folder-open"></i><span>Open Folder…</span><kbd>Ctrl+K Ctrl+O</kbd></button>
-      <button class="item" onclick={() => commands.run('file.openFile')}><i class="ti ti-file"></i><span>Open File…</span><kbd>Ctrl+O</kbd></button>
+      {#if isWeb}
+        <button class="item" onclick={() => commands.run('file.openFolder')}><i class="ti ti-file-zip"></i><span>Open Project File…</span><small>.zip or .vi</small></button>
+      {:else}
+        <button class="item" onclick={() => commands.run('file.openFolder')}><i class="ti ti-folder-open"></i><span>Open Folder…</span><kbd>Ctrl+K Ctrl+O</kbd></button>
+        <button class="item" onclick={() => commands.run('file.openFile')}><i class="ti ti-file"></i><span>Open File…</span><kbd>Ctrl+O</kbd></button>
+      {/if}
       <button class="item learnbtn" onclick={() => commands.run(learn.readCount ? 'help.learn' : 'help.startLearning')}>
         <i class="ti ti-book"></i><span>{learn.readCount ? 'Continue learning' : 'Start learning'}</span><small>{learn.readCount} / {LESSONS.length} lessons</small>
       </button>
-      {#if !isTauri}<p class="warn"><i class="ti ti-info-circle"></i> Running in a browser: files, preview and terminal need the desktop app.</p>{/if}
+      {#if isWeb}
+        <p class="note"><i class="ti ti-world"></i> <span>Vi Studio on the web. Your projects are saved in this browser only: download a project to keep a copy or to open it on another device. The terminal, Git, store builds and the AI assistant are in the <a href="https://github.com/victor-folorunso/vi-studio/releases/latest" target="_blank" rel="noopener">desktop app</a>.</span></p>
+      {/if}
       {#if preview.node && !preview.node.node}
         <p class="warn"><i class="ti ti-alert-triangle"></i> Node.js was not found. The live preview needs Node.js LTS from nodejs.org.</p>
       {/if}
     </div>
     <div class="col">
-      <h3>Recent</h3>
+      <h3>{isWeb ? 'Your projects' : 'Recent'}</h3>
       {#each workspace.recent as r (r.path)}
         <div class="recent">
-          <button class="item" onclick={() => workspace.open(r.path)} title={r.path}><i class="ti ti-folder"></i><span>{r.name}</span><small>{r.path}</small></button>
-          <button class="ib" aria-label="Remove from recent" title="Remove from list" onclick={async () => { await api.recentRemove(r.path).catch(() => {}); workspace.loadRecent(); }}><i class="ti ti-x"></i></button>
+          {#if isWeb}
+            <button class="item" onclick={() => workspace.open(r.path)} title="Open {r.name}"><i class="ti ti-folder"></i><span>{r.name}</span></button>
+            <button class="ib" aria-label="Download {r.name}" title="Download (.zip)" onclick={() => workspace.downloadProject(r.name)}><i class="ti ti-download"></i></button>
+            <button class="ib" aria-label="Delete {r.name}" title="Delete from this browser" onclick={() => workspace.deleteSaved(r.name)}><i class="ti ti-trash"></i></button>
+          {:else}
+            <button class="item" onclick={() => workspace.open(r.path)} title={r.path}><i class="ti ti-folder"></i><span>{r.name}</span><small>{r.path}</small></button>
+            <button class="ib" aria-label="Remove from recent" title="Remove from list" onclick={async () => { await api.recentRemove(r.path).catch(() => {}); workspace.loadRecent(); }}><i class="ti ti-x"></i></button>
+          {/if}
         </div>
       {:else}
-        <p class="none">No recent folders yet.</p>
+        <p class="none">{isWeb ? 'No projects yet: start a new one.' : 'No recent folders yet.'}</p>
       {/each}
     </div>
   </div>
@@ -63,6 +75,10 @@
   .recent .ib { opacity: 0; }
   .recent:hover .ib { opacity: 1; }
   .none { color: var(--text-3); font-size: 12.5px; padding: 4px 8px; }
+  .note { margin-top: 14px; font-size: 12.5px; color: var(--text-2); display: flex; gap: 8px; align-items: flex-start; line-height: 1.55; max-width: 420px; }
+  .note i { margin-top: 2px; color: var(--blue-bright); }
+  .note a { color: var(--blue-bright); }
+  @media (hover: none) { .recent .ib { opacity: 1; } }
   .warn { margin-top: 12px; font-size: 12px; color: #ffe9a3; display: flex; gap: 6px; align-items: flex-start; line-height: 1.5; }
   @keyframes reveal-blur { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: none; } }
 </style>

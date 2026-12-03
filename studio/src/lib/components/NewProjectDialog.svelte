@@ -2,7 +2,7 @@
   /** New Project wizard (name, location, template) and the About dialog. */
   import { flags } from '$lib/stores/ui.svelte';
   import { workspace } from '$lib/stores/workspace.svelte';
-  import { isTauri, pickFolder } from '$lib/tauri';
+  import { isTauri, isWeb, pickFolder } from '$lib/tauri';
   import { tick } from 'svelte';
   import { TEMPLATES, DEFAULT_TEMPLATE } from '$lib/templates';
 
@@ -24,7 +24,8 @@
       } catch {
         /* ignore */
       }
-      if (!parent && isTauri) {
+      if (isWeb) parent = 'browser';
+      else if (!parent && isTauri) {
         import('@tauri-apps/api/path').then((p) => p.documentDir()).then((d) => (parent ||= d)).catch(() => {});
       }
       tick().then(() => nameEl?.select());
@@ -40,7 +41,7 @@
     if (nameError || !parent || busy) return;
     busy = true;
     try {
-      localStorage.setItem(LOC_KEY, parent);
+      if (!isWeb) localStorage.setItem(LOC_KEY, parent);
     } catch {
       /* ignore */
     }
@@ -65,12 +66,16 @@
       <label class="lbl" for="np-name">Name</label>
       <input id="np-name" class="field" bind:this={nameEl} bind:value={name} spellcheck="false" autocomplete="off" />
       {#if nameError}<small class="err">{nameError}</small>{/if}
+      {#if isWeb}
+        <small class="hint">Saved in this browser. Use File → Download Project to keep a copy.</small>
+      {:else}
       <label class="lbl" for="np-loc">Location</label>
       <div class="row">
         <input id="np-loc" class="field" bind:value={parent} spellcheck="false" placeholder="Choose a folder" />
         <button type="button" class="btn" onclick={browse}>Browse…</button>
       </div>
       {#if parent && name}<small class="hint">Creates {parent.replace(/[\\/]$/, '')}{parent.includes('\\') ? '\\' : '/'}{name.trim()}</small>{/if}
+      {/if}
       <span class="lbl">Template</span>
       <div class="tpls" role="radiogroup" aria-label="Template">
         {#each TEMPLATES as t (t.id)}
@@ -79,11 +84,10 @@
           </button>
         {/each}
       </div>
-      {#if !isTauri}<small class="err">Creating projects needs the desktop app.</small>{/if}
       <small class="hint">Every template is split into files the way the lessons teach: everything in src/: settings in config.vi, the app in main.vi, its pieces in their own files. Every file sees the others, so nothing needs importing.</small>
       <div class="actions">
         <button type="button" class="btn" onclick={() => (flags.newProject = false)}>Cancel</button>
-        <button type="submit" class="btn primary" disabled={!!nameError || !parent || busy || !isTauri}>Create</button>
+        <button type="submit" class="btn primary" disabled={!!nameError || !parent || busy}>Create</button>
       </div>
     </form>
   </div>

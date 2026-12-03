@@ -10,6 +10,7 @@
   import { documentSymbols, symbolIcon } from '$lib/editor/vi-language';
   import type { monaco } from '$lib/editor/monaco';
   import { TEMPLATES } from '$lib/templates';
+  import { isWeb } from '$lib/tauri';
 
   // Empty folder: "Create blank project" / start from a template.
   let showTemplates = $state(false);
@@ -81,10 +82,14 @@
   <!-- Folder -->
   <section class="sec grow">
     <div class="sec-head">
-      <span class="sec-title" title={workspace.info?.path}>{workspace.info?.name ?? 'No folder'}</span>
+      <span class="sec-title" title={workspace.info?.path}>{workspace.info?.name ?? (isWeb ? 'No project' : 'No folder')}</span>
       {#if workspace.info}
         <button class="ib" title="New File… (Ctrl+N)" aria-label="New file" onclick={() => workspace.startCreate(false)}><i class="ti ti-file-plus"></i></button>
         <button class="ib" title="New Folder…" aria-label="New folder" onclick={() => workspace.startCreate(true)}><i class="ti ti-folder-plus"></i></button>
+        {#if isWeb}
+          <button class="ib" title="Upload Files… (images, sounds…)" aria-label="Upload files" onclick={() => workspace.uploadFiles()}><i class="ti ti-upload"></i></button>
+          <button class="ib" title="Download Project (.zip)" aria-label="Download project" onclick={() => workspace.downloadProject()}><i class="ti ti-download"></i></button>
+        {/if}
         <button class="ib" title="Refresh Explorer" aria-label="Refresh" onclick={() => workspace.refresh()}><i class="ti ti-refresh"></i></button>
         <button class="ib" title="Collapse Folders in Explorer" aria-label="Collapse all" onclick={() => workspace.collapseAll()}><i class="ti ti-fold"></i></button>
       {/if}
@@ -114,8 +119,8 @@
       <FileTree />
     {:else}
       <div class="no-folder">
-        <p>You have not yet opened a folder.</p>
-        <button class="btn primary" onclick={() => commands.run('file.openFolder')}><i class="ti ti-folder-open"></i>Open Folder</button>
+        <p>{isWeb ? 'No project is open.' : 'You have not yet opened a folder.'}</p>
+        <button class="btn primary" onclick={() => commands.run('file.openFolder')}><i class="ti {isWeb ? 'ti-file-zip' : 'ti-folder-open'}"></i>{isWeb ? 'Open Project File' : 'Open Folder'}</button>
         <button class="btn" onclick={() => commands.run('file.newProject')}><i class="ti ti-sparkles"></i>New Project</button>
       </div>
     {/if}

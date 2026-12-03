@@ -25,6 +25,29 @@
   import { log } from '$lib/stores/console.svelte';
 
   let ready = $state(false);
+
+  // Phones: one view at a time (Files, Code, App, Output) with a tab bar at the bottom.
+  const MOBILE_QUERY = '(max-width: 760px)';
+  const MOBILE_TABS = [
+    { id: 'files', label: 'Files', icon: 'ti-folders' },
+    { id: 'code', label: 'Code', icon: 'ti-code' },
+    { id: 'app', label: 'App', icon: 'ti-device-mobile' },
+    { id: 'panel', label: 'Output', icon: 'ti-terminal-2' },
+  ] as const;
+  $effect(() => {
+    const mq = window.matchMedia(MOBILE_QUERY);
+    const set = () => (layout.mobile = mq.matches);
+    set();
+    mq.addEventListener('change', set);
+    return () => mq.removeEventListener('change', set);
+  });
+  // Opening a file (or a lesson) from the Files view shows it.
+  let lastActive: string | null = null;
+  $effect(() => {
+    const p = editor.activePath;
+    if (p && p !== lastActive && layout.mobile && layout.mobileView === 'files') layout.mobileView = 'code';
+    lastActive = p;
+  });
   let lastPointer = { x: 0, y: 0 };
 
   $effect(() => {
@@ -61,7 +84,7 @@
       const startup = await api.startupPaths().catch(() => [] as string[]);
       if (startup.length) {
         for (const p of startup) await workspace.openExternalPath(p);
-      } else if (session.data.lastFolder && isTauri) {
+      } else if (session.data.lastFolder && (isTauri || (await api.pathIsDir(session.data.lastFolder).catch(() => false)))) {
         await workspace.open(session.data.lastFolder);
       }
 
@@ -97,8 +120,24 @@
   const maximized = $derived(panelVisible && layout.s.panelMaximized);
 </script>
 
-<div class="studio" class:ready>
+<div class="studio" class:ready class:mobile={layout.mobile}>
   <TitleBar />
+  {#if layout.mobile}
+  <div class="studio-body m" data-view={layout.mobileView}>
+    <div class="mv files"><Sidebar /></div>
+    <div class="mv code"><div class="editors"><EditorArea /></div></div>
+    <div class="mv app"><PhonePreview /></div>
+    <div class="mv panel"><ConsolePanel /></div>
+  </div>
+  <nav class="mtabs" aria-label="Views">
+    {#each MOBILE_TABS as t (t.id)}
+      <button class:on={layout.mobileView === t.id} aria-current={layout.mobileView === t.id ? 'page' : undefined} onclick={() => (layout.mobileView = t.id)}>
+        <i class="ti {t.icon}"></i><span>{t.label}</span>
+        {#if t.id === 'panel' && preview.errorCount}<b class="mbadge">{preview.errorCount}</b>{/if}
+      </button>
+    {/each}
+  </nav>
+  {:else}
   <div class="studio-body">
     <Sidebar />
     {#if !layout.s.leftCollapsed}
@@ -121,6 +160,7 @@
     <PhonePreview />
   </div>
   <StatusBar />
+  {/if}
 </div>
 
 <Overlays />
@@ -128,6 +168,16 @@
 <NewProjectDialog />
 
 <style>
+  .studio.mobile { height: 100dvh; }
+  .m .mv { display: none; flex: 1; min-width: 0; min-height: 0; }
+  .m[data-view='files'] .mv.files, .m[data-view='code'] .mv.code, .m[data-view='app'] .mv.app, .m[data-view='panel'] .mv.panel { display: flex; }
+  .m .mv > :global(*) { min-width: 0; }
+  .m .mv.code > :global(*), .m .mv.app > :global(*), .m .mv.panel > :global(*) { flex: 1; }
+  .mtabs { display: flex; border-top: 1px solid var(--border, rgba(255,255,255,0.08)); background: var(--bg-2, #0c0b14); padding-bottom: env(safe-area-inset-bottom); }
+  .mtabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border: none; background: none; color: var(--text-3); font-size: 11px; position: relative; min-height: 52px; justify-content: center; }
+  .mtabs button i { font-size: 21px; }
+  .mtabs button.on { color: var(--ai-bright, #c4a7ff); }
+  .mbadge { position: absolute; top: 5px; left: 54%; background: #e5484d; color: #fff; font-size: 10px; border-radius: 8px; padding: 0 5px; }
   .studio { height: 100vh; display: flex; flex-direction: column; background: var(--bg-1); color: var(--text); overflow: hidden; opacity: 0; transition: opacity .2s; }
   .studio.ready { opacity: 1; }
   .studio-body { flex: 1; display: flex; min-height: 0; }

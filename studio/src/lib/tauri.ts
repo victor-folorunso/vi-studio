@@ -1,25 +1,28 @@
 /**
- * Thin wrappers around Tauri APIs. Every call is guarded so the UI still renders
- * in a plain browser (`npm run dev`) for quick visual checks.
+ * Thin wrappers around Tauri APIs. Outside the desktop app (Vi Studio on the web) the same calls go
+ * to the browser stand-in in $lib/web/backend: projects in IndexedDB, the preview in the web player.
  */
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
+/** Vi Studio on the web (GitHub Pages): no Tauri, the browser stand-in instead. */
+export const isWeb = !isTauri;
+
 export class NotInTauri extends Error {
   constructor() {
-    super('This needs the Vi Studio desktop app (Tauri is not available in a browser).');
+    super('This needs the Vi Studio desktop app.');
   }
 }
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  if (!isTauri) throw new NotInTauri();
+  if (!isTauri) return (await import('$lib/web/backend')).webInvoke<T>(cmd, args);
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<T>(cmd, args);
 }
 
 export async function listen<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
-  if (!isTauri) return () => {};
+  if (!isTauri) return (await import('$lib/web/backend')).onEvent(event, cb as (p: unknown) => void);
   const { listen } = await import('@tauri-apps/api/event');
   return listen<T>(event, (e) => cb(e.payload));
 }
@@ -127,10 +130,10 @@ export const api = {
     invoke<ProjectInfo>('project_create', { parent, name, template }),
   /** Write a template (blank when omitted) into the open folder; fails if it already has .vi files. */
   projectInit: (template?: string) => invoke<ProjectInfo>('project_init', { template: template ?? null }),
-  startupPaths: () => (isTauri ? invoke<string[]>('startup_paths') : Promise.resolve([] as string[])),
+  startupPaths: () => invoke<string[]>('startup_paths'),
   pathIsDir: (path: string) => invoke<boolean>('path_is_dir', { path }),
   projectClose: () => invoke<void>('project_close'),
-  recentList: () => (isTauri ? invoke<ProjectInfo[]>('recent_list') : Promise.resolve([])),
+  recentList: () => invoke<ProjectInfo[]>('recent_list'),
   recentRemove: (path: string) => invoke<void>('recent_remove', { path }),
 
   fsList: () => invoke<FileEntry[]>('fs_list'),

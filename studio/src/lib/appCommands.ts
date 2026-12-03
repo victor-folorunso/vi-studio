@@ -16,7 +16,7 @@ import { session } from './stores/session.svelte';
 import { ai } from './stores/ai.svelte';
 import { git } from './stores/git.svelte';
 import { LESSONS } from './learn/lessons';
-import { api, pickFolder, windowControls, openExternal } from './tauri';
+import { api, isWeb, pickFolder, windowControls, openExternal } from './tauri';
 
 const ed = (id: string) => () => editor.action(id);
 /** The shell's way to set EAS_NO_VCS (the Expo project lives in .vi, outside git) before a command. */
@@ -96,7 +96,9 @@ export function registerAppCommands() {
     { id: 'file.newFolder', title: 'New Folder…', category: 'File', run: () => needProject() && workspace.startCreate(true) },
     { id: 'file.newProject', title: 'New Project…', category: 'File', keybinding: 'Ctrl+Alt+N', run: () => (flags.newProject = true) },
     { id: 'file.openFile', title: 'Open File…', category: 'File', keybinding: 'Ctrl+O', run: () => workspace.openFileDialog() },
-    { id: 'file.openFolder', title: 'Open Folder…', category: 'File', keybinding: 'Ctrl+K Ctrl+O', run: () => workspace.openFolderDialog() },
+    { id: 'file.openFolder', title: isWeb ? 'Open Project File…' : 'Open Folder…', category: 'File', keybinding: 'Ctrl+K Ctrl+O', run: () => workspace.openFolderDialog() },
+    { id: 'file.download', title: 'Download Project', category: 'File', run: () => needProject() && workspace.downloadProject() },
+    { id: 'file.upload', title: 'Upload Files…', category: 'File', run: () => needProject() && workspace.uploadFiles() },
     { id: 'file.openRecent', title: 'Open Recent…', category: 'File', keybinding: 'Ctrl+R', run: () => palette.show('', 'recent') },
     { id: 'file.save', title: 'Save', category: 'File', keybinding: 'Ctrl+S', run: () => editor.save() },
     { id: 'file.saveAs', title: 'Save As…', category: 'File', keybinding: 'Ctrl+Shift+S', run: () => editor.saveAs() },

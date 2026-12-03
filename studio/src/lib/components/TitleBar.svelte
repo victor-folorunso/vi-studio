@@ -1,6 +1,6 @@
 <script lang="ts">
   /** Frameless window chrome: traffic lights, menu bar, back/forward, command centre, preview pill, device, layout toggles, wordmark. */
-  import { windowControls } from '$lib/tauri';
+  import { isWeb, windowControls } from '$lib/tauri';
   import { commands } from '$lib/commands.svelte';
   import { MENUS } from '$lib/menus';
   import { workspace } from '$lib/stores/workspace.svelte';
@@ -91,11 +91,13 @@
 <svelte:window onkeydown={keydown} onkeyup={keyup} onmousedown={(e) => { if ((openMenu !== null || compactOpen) && !barEl?.contains(e.target as Node)) { openMenu = null; compactOpen = false; } }} />
 
 <header class="chrome" data-tauri-drag-region bind:clientWidth={chromeW}>
+  {#if !isWeb}
   <div class="tl-lights">
     <button class="tl c" onclick={() => windowControls.close()} aria-label="Close"></button>
     <button class="tl m" onclick={() => windowControls.minimize()} aria-label="Minimize"></button>
     <button class="tl x" onclick={() => windowControls.toggleMaximize()} aria-label="Maximize"></button>
   </div>
+  {/if}
 
   {#if compact}
   <div class="menubar" role="menubar" bind:this={barEl}>
@@ -182,19 +184,22 @@
         <i class="ti {preview.active ? 'ti-player-stop-filled' : 'ti-player-play-filled'}"></i>
       </button>
     </div>
+    {#if !layout.mobile}
     <select class="device" value={preview.deviceId} onchange={(e) => preview.setDevice(e.currentTarget.value)} aria-label="Device">
       {#each DEVICES as d (d.id)}<option value={d.id}>{d.label}</option>{/each}
     </select>
-    <div class="toggles">
+    <div class="toggles" class:hide={layout.mobile}>
       <button class="nb sm" class:on={!layout.s.leftCollapsed} title="Toggle Side Bar (Ctrl+B)" aria-label="Toggle side bar" onclick={() => layout.toggle('leftCollapsed')}><i class="ti ti-layout-sidebar"></i></button>
       <button class="nb sm" class:on={!layout.s.consoleCollapsed} title="Toggle Panel (Ctrl+J)" aria-label="Toggle panel" onclick={() => layout.toggle('consoleCollapsed')}><i class="ti ti-layout-bottombar"></i></button>
       <button class="nb sm" class:on={!layout.s.rightCollapsed} title="Toggle Preview (Ctrl+Alt+B)" aria-label="Toggle preview" onclick={() => layout.toggle('rightCollapsed')}><i class="ti ti-device-mobile"></i></button>
     </div>
     <span class="wordmark">vi studio</span>
+    {/if}
   </div>
 </header>
 
 <style>
+  .toggles.hide { display: none; }
   .chrome {
     height: var(--chrome-h); background: var(--bg-0); flex-shrink: 0;
     display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px;

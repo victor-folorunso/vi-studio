@@ -1,8 +1,10 @@
+import { isWeb } from './tauri';
+
 /** Menu bar contents: command ids (labels and shortcuts come from the registry). '-' = separator. */
 export const MENUS: Array<{ label: string; items: string[] }> = [
   {
     label: 'File',
-    items: ['file.newFile', 'file.newFolder', 'file.newProject', '-', 'file.openFile', 'file.openFolder', 'file.openRecent', '-', 'file.save', 'file.saveAs', 'file.saveAll', '-', 'view.settings', 'view.keybindings', '-', 'file.revealActive', 'file.closeEditor', 'file.closeFolder', '-', 'file.exit'],
+    items: ['file.newFile', 'file.newFolder', 'file.newProject', '-', ...(isWeb ? ['file.openFolder', 'file.openRecent', 'file.upload', 'file.download'] : ['file.openFile', 'file.openFolder', 'file.openRecent']), '-', 'file.save', 'file.saveAs', 'file.saveAll', '-', 'view.settings', 'view.keybindings', '-', ...(isWeb ? [] : ['file.revealActive']), 'file.closeEditor', 'file.closeFolder', ...(isWeb ? [] : ['-', 'file.exit'])],
   },
   {
     label: 'Edit',

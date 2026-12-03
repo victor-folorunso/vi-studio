@@ -8,6 +8,13 @@ frame on the right. Scanning a QR code opens it on your phone in Expo Go. Click 
 phone (Inspect) to jump to its code, drag it somewhere else (Move), build for the stores in
 Expo's cloud, and ask the local Assistant (Ctrl+I) for help.
 
+## Use it in a browser
+
+**[victor-folorunso.github.io/vi-studio](https://victor-folorunso.github.io/vi-studio/)** runs Vi Studio in
+any browser, phones included, with nothing to install. Projects are saved in that browser; download
+one (File → Download Project) to keep a copy or to open it in the desktop app. The terminal, Git,
+store builds and the Assistant need the desktop app. See `docs/studio/WEB.md`.
+
 ## Download
 
 Get the Windows installer from the **[latest release](https://github.com/victor-folorunso/vi-studio/releases/latest)**:
@@ -59,7 +66,7 @@ btn:
 | `compiler/` | Vi → React Native compiler (TypeScript) |
 | `runtime/` | The small library generated apps use (`./vi/runtime`) |
 | `preview-template/` | The Expo app Studio uses to run the live preview |
-| `studio/` | Vi Studio (Tauri 2 + SvelteKit + Monaco) |
+| `studio/` | Vi Studio (Tauri 2 + SvelteKit + Monaco), also built as the website (`studio/src/lib/web`, `studio/player`) |
 | `templates/` | The project templates New Project copies (bundled with Studio) |
 | `docs/` | `ARCHITECTURE.md` (how the parts fit), `PLAN.md`, `language/` (language reference), `learn/` (the in-app lessons, built by `docs/tools/build-learn.mjs`) |
 
@@ -75,6 +82,9 @@ Node.js 22+ (Expo runs on it). Building Studio also needs Rust and the MSVC buil
 cd compiler && npx vitest run      # compiler tests
 cd runtime && npx vitest run       # runtime tests
 cd studio && npm run tauri dev     # run Vi Studio
+cd studio && npm run build:player  # the website's preview player (needs npm ci in preview-template)
+cd studio && npm run dev:web       # the website at localhost:1420/vi-studio/
+cd studio && npm run build:web     # the website into studio/build-web (GitHub Actions publishes it)
 node docs/tools/build-examples.mjs # examples.md from templates/
 node docs/tools/build-learn.mjs    # docs/learn from docs/language
 ```

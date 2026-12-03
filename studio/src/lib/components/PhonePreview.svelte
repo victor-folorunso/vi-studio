@@ -8,7 +8,7 @@
   import { editor } from '$lib/stores/editor.svelte';
   import { flags } from '$lib/stores/ui.svelte';
   import { commands } from '$lib/commands.svelte';
-  import { openExternal } from '$lib/tauri';
+  import { isWeb, openExternal } from '$lib/tauri';
   import { output } from '$lib/stores/console.svelte';
   import { onMount } from 'svelte';
 
@@ -22,19 +22,35 @@
     return () => clearInterval(t);
   });
 
-  const d = $derived(preview.device);
-  const sw = $derived(preview.rotated ? d.h : d.w);
-  const sh = $derived(preview.rotated ? d.w : d.h);
+  // On a phone the app fills the view: no drawn device around it.
+  const bare = $derived(layout.mobile);
+  // While another view is showing, the stage measures 0 × 0: keep the app at its last real size.
+  let keptW = $state(390);
+  let keptH = $state(760);
+  $effect(() => {
+    if (stageW > 0 && stageH > 0) {
+      keptW = stageW;
+      keptH = stageH;
+    }
+  });
+  const d = $derived(
+    bare
+      ? { id: 'bare', label: '', w: keptW, h: keptH, radius: 0, bezel: 0, notch: 'none' as const, statusBar: 0, homeBar: 0 }
+      : preview.device,
+  );
+  const rotated = $derived(preview.rotated && !bare);
+  const sw = $derived(rotated ? d.h : d.w);
+  const sh = $derived(rotated ? d.w : d.h);
   const bodyW = $derived(sw + d.bezel * 2);
   const bodyH = $derived(sh + d.bezel * 2);
-  const fit = $derived(stageW && stageH ? Math.min((stageW - 32) / bodyW, (stageH - 32) / bodyH, 1.4) : 0.5);
-  const scale = $derived(Math.max(0.1, fit * preview.zoom));
+  const fit = $derived(bare ? 1 : stageW && stageH ? Math.min((stageW - 32) / bodyW, (stageH - 32) / bodyH, 1.4) : 0.5);
+  const scale = $derived(bare ? 1 : Math.max(0.1, fit * preview.zoom));
   const time = $derived(now.toTimeString().slice(0, 5));
-  const statusH = $derived(preview.rotated ? 0 : d.statusBar);
+  const statusH = $derived(rotated ? 0 : d.statusBar);
   // Safe area the app must keep clear of: the home bar, and the notch side in landscape.
   // (Portrait: the status bar is drawn above the app, so the top needs none.)
   const homeH = $derived(d.homeBar ?? 20);
-  const sideH = $derived(preview.rotated && d.notch !== 'camera' ? 44 : 0);
+  const sideH = $derived(rotated && d.notch !== 'camera' ? 44 : 0);
   const insets = $derived(`0,${sideH},${homeH},${sideH}`);
   const src = $derived(preview.running && preview.status.webUrl ? `${preview.status.webUrl}?r=${preview.reloadKey}&vi_insets=${insets}` : null);
   const consoleMode = $derived(!!preview.consoleScript);
@@ -58,7 +74,9 @@
       if (!frameEl || e.source !== frameEl.contentWindow) return;
       const m = e.data as { source?: string; type?: string; message?: string; name?: string; path?: string; count?: number; repeated?: boolean; target?: string; targetPath?: string; where?: 'before' | 'after' | 'inside'; targetRepeated?: boolean; on?: boolean; x?: number; y?: number; top?: string; bottom?: string; dark?: boolean; bottomDark?: boolean } | null;
       if (!m || m.source !== 'vi-app') return;
-      if (m.type === 'warn' && m.message) {
+      if (m.type === 'error' && m.message) {
+        output.push('preview', 'stderr', `The app stopped: ${m.message}`);
+      } else if (m.type === 'warn' && m.message) {
         output.push('preview', 'system', `⚠ ${m.message}`);
       } else if (m.type === 'tint') {
         tint = { top: m.top ?? '#FFFFFF', bottom: m.bottom ?? '#FFFFFF', dark: !!m.dark, bottomDark: !!m.bottomDark };
@@ -143,33 +161,35 @@
   }
 </script>
 
-{#if layout.s.rightCollapsed}
+{#if layout.s.rightCollapsed && !layout.mobile}
   <aside class="rail-panel panel" aria-label="Preview (collapsed)">
     <div class="rail">
       <button class="rb" title="Show preview" aria-label="Show preview" onclick={() => layout.toggle('rightCollapsed')}><i class="ti ti-device-mobile"></i></button>
       <div class="rdiv"></div>
       <button class="rb" title={preview.active ? 'Stop preview' : 'Start preview'} aria-label="Start or stop preview" disabled={!workspace.info} onclick={() => preview.toggle()}><i class="ti {preview.active ? 'ti-player-stop' : 'ti-player-play'}"></i></button>
-      <button class="rb" title="Open on phone (QR)" aria-label="QR code" onclick={() => commands.run('run.qr')}><i class="ti ti-qrcode"></i></button>
+      {#if !isWeb}<button class="rb" title="Open on phone (QR)" aria-label="QR code" onclick={() => commands.run('run.qr')}><i class="ti ti-qrcode"></i></button>{/if}
       {#if preview.errorCount}<span class="rail-badge" title="{preview.errorCount} errors">{preview.errorCount}</span>{/if}
     </div>
   </aside>
 {:else}
-  <aside class="preview panel" style="width:{layout.s.rightWidth}px" aria-label="Phone preview">
+  <aside class="preview panel" style={layout.mobile ? 'flex:1' : `width:${layout.s.rightWidth}px`} aria-label="Phone preview">
     <div class="panel-head">
       <span class="dot {preview.running ? 'green' : preview.busy ? 'yellow' : preview.status.state === 'error' ? 'red' : ''}"></span>
       <span class="panel-label">Preview</span>
+      {#if !bare}
       <select class="dev" value={preview.deviceId} onchange={(e) => preview.setDevice(e.currentTarget.value)} aria-label="Device">
         {#each DEVICES as dv (dv.id)}<option value={dv.id}>{dv.label}</option>{/each}
       </select>
       <button class="nb sm" class:on={preview.rotated} title="Rotate" aria-label="Rotate" onclick={() => (preview.rotated = !preview.rotated)}><i class="ti ti-rotate-clockwise-2"></i></button>
       <button class="nb sm" title="Zoom out" aria-label="Zoom out" onclick={() => (preview.zoom = Math.max(0.4, preview.zoom - 0.1))}><i class="ti ti-zoom-out"></i></button>
       <button class="nb sm" title="Zoom in (reset: double-click the phone)" aria-label="Zoom in" onclick={() => (preview.zoom = Math.min(2, preview.zoom + 0.1))}><i class="ti ti-zoom-in"></i></button>
+      {/if}
       <button class="nb sm" class:on={preview.inspecting} title={preview.inspecting ? 'Inspect is on: hover the phone to outline a container, click one to open its code, right-click one for layout options. Click to turn off (Esc).' : 'Inspect: outline containers on the phone (the one at your cursor, or the one you hover) and click to open their code'} aria-label="Inspect" disabled={!src || consoleMode} onclick={() => (preview.inspecting = !preview.inspecting)}><i class="ti ti-focus-2"></i></button>
       <button class="nb sm" class:on={preview.moving} title={preview.moving ? 'Move is on: press a container on the phone and drag it before, after or inside another. Click to turn off.' : 'Move: drag containers on the phone to rearrange them (the code changes, no coordinates)'} aria-label="Move" disabled={!src || consoleMode} onclick={() => (preview.moving = !preview.moving)}><i class="ti ti-arrows-move"></i></button>
       <button class="nb sm" title={consoleMode ? 'Run again' : 'Reload'} aria-label="Reload" disabled={!preview.running && !consoleMode} onclick={() => (consoleMode ? preview.runConsole() : preview.reloadKey++)}><i class="ti ti-refresh"></i></button>
-      <button class="nb sm" title="Open in browser" aria-label="Open in browser" disabled={!preview.status.webUrl} onclick={() => preview.status.webUrl && openExternal(preview.status.webUrl)}><i class="ti ti-external-link"></i></button>
-      <button class="nb sm" class:on={flags.qrOpen} title="Open on phone (QR)" aria-label="QR code" onclick={() => (flags.qrOpen = !flags.qrOpen)}><i class="ti ti-qrcode"></i></button>
-      <button class="ib" title="Collapse preview" aria-label="Collapse preview" onclick={() => layout.toggle('rightCollapsed')}><i class="ti ti-layout-sidebar-right-collapse"></i></button>
+      <button class="nb sm" title={isWeb ? 'Open the app full screen in a new tab' : 'Open in browser'} aria-label="Open in browser" disabled={!preview.status.webUrl} onclick={() => preview.status.webUrl && openExternal(preview.status.webUrl)}><i class="ti ti-external-link"></i></button>
+      {#if !isWeb}<button class="nb sm" class:on={flags.qrOpen} title="Open on phone (QR)" aria-label="QR code" onclick={() => (flags.qrOpen = !flags.qrOpen)}><i class="ti ti-qrcode"></i></button>{/if}
+      {#if !layout.mobile}<button class="ib" title="Collapse preview" aria-label="Collapse preview" onclick={() => layout.toggle('rightCollapsed')}><i class="ti ti-layout-sidebar-right-collapse"></i></button>{/if}
     </div>
     {#if flags.qrOpen}<QrPopover />{/if}
     {#if preview.menu && preview.inspecting && !consoleMode}<LayoutBar menu={preview.menu} onclose={() => (preview.menu = null)} />{/if}
@@ -185,7 +205,8 @@
       {:else}
         <div
           class="device"
-          class:landscape={preview.rotated}
+          class:landscape={rotated}
+          class:bare
           class:tablet={d.id === 'tablet'}
           style="width:{bodyW}px;height:{bodyH}px;border-radius:{d.radius + d.bezel}px;transform:translate(-50%,-50%) scale({scale})"
           ondblclick={() => (preview.zoom = 1)}
@@ -236,8 +257,8 @@
             </div>
             {#if d.notch === 'island'}<div class="island" class:side={preview.rotated}></div>
             {:else if d.notch === 'notch'}<div class="notch" class:side={preview.rotated}></div>
-            {:else}<div class="camera" class:side={preview.rotated}></div>{/if}
-            <div class="home" class:light={consoleMode || tint?.bottomDark} style="width:{Math.min(140, sw * 0.36)}px"></div>
+            {:else if d.notch === 'camera'}<div class="camera" class:side={preview.rotated}></div>{/if}
+            {#if !bare}<div class="home" class:light={consoleMode || tint?.bottomDark} style="width:{Math.min(140, sw * 0.36)}px"></div>{/if}
           </div>
         </div>
         {#if preview.errorCount}
@@ -251,6 +272,8 @@
 {/if}
 
 <style>
+  .device.bare { box-shadow: none !important; background: none !important; border: none !important; }
+  .device.bare .btn-side { display: none; }
   .preview { flex-shrink: 0; border-left: 1px solid var(--line); position: relative; }
   .rail-panel { width: var(--rail-w); flex-shrink: 0; border-left: 1px solid var(--line); position: relative; }
   .rail-badge { margin-top: 4px; font-size: 10px; background: var(--red); color: #fff; border-radius: 8px; padding: 0 5px; font-family: var(--mono); }
