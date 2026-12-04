@@ -71,6 +71,9 @@ function page({ url, title, description, up, body, jsonld, type = 'article' }) {
 <meta property="og:description" content="${esc(description)}" />
 <meta property="og:url" content="${SITE}${url}" />
 <meta property="og:image" content="${SITE}og.png" />
+<meta property="og:image:width" content="1280" />
+<meta property="og:image:height" content="640" />
+<meta property="og:image:alt" content="Vi Studio: Vi code beside the mobile app it makes" />
 <meta name="twitter:card" content="summary_large_image" />
 <script type="application/ld+json">${JSON.stringify(jsonld)}</script>
 <link rel="stylesheet" href="${up}site.css" />
@@ -107,6 +110,20 @@ function write(site, url, html) {
 
 const TRY = (up) => `<p class="try">Every example here runs in <a href="${up}">Vi Studio</a>: open it in your browser (phones too) and press <b>Start learning</b> on the welcome page. Each code block there has a <b>Try it</b> button that runs it in the phone preview.</p>`;
 
+/** Lessons grouped by section, in course order. */
+function sectionsOf(lessons) {
+  const sections = [];
+  for (const l of lessons) {
+    let s = sections.find((x) => x.name === l.section);
+    if (!s) sections.push((s = { name: l.section, items: [] }));
+    s.items.push(l);
+  }
+  return sections;
+}
+
+/** Search results show about 160 characters of a description: cut at a word, never mid-word. */
+const clip = (s, max = 160) => (s.length <= max ? s : s.slice(0, s.lastIndexOf(' ', max - 1)).replace(/[,;:]$/, '') + '…');
+
 export function buildDocsPages(site, docs) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = ['', 'about/', 'react-native/'];
@@ -117,30 +134,42 @@ export function buildDocsPages(site, docs) {
   // learn/<id>/
   lessons.forEach((l, i) => {
     const md = readFileSync(path.join(docs, 'learn', l.file), 'utf8').replace(/\r\n/g, '\n');
-    const content = markdown().parse(md);
+    // The lesson's summary goes right under its title, as the page's lead.
+    const content = markdown().parse(md).replace(/<\/h1>\n/, `</h1>\n<p class="lead">${esc(l.summary)}</p>\n`);
     const prev = lessons[i - 1], next = lessons[i + 1];
     const pager = `<nav class="pager">${prev ? `<a href="../${prev.id}/">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="../${next.id}/">${esc(next.title)} →</a>` : ''}</nav>`;
+    const section = sectionsOf(lessons).find((s) => s.name === l.section);
+    const others = section.items.filter((x) => x !== l);
+    const more = others.length ? `    <h2 id="more-in-this-section">More in ${esc(l.section)}</h2>
+    <ul class="lessons">
+${others.map((x) => `      <li><a href="../${x.id}/">${esc(x.title)}</a><span>${esc(x.summary)}</span></li>`).join('\n')}
+    </ul>` : '';
     const body = `    <p class="crumbs"><a href="../">Lessons</a> · ${esc(l.section)} · ${i + 1} of ${lessons.length}</p>
     ${content}
     ${TRY('../../')}
-    ${pager}`;
+    ${pager}
+${more}
+    <p class="about-vi"><b>About Vi.</b> Vi is a free, open-source programming language for building real mobile apps. You describe each screen in plain words, and Vi compiles it to React Native (Expo) for Android, iOS and the web. Its editor, Vi Studio, runs on Windows, in any browser and on your phone, with the app running live as you type. <a href="../../about/">Read more about Vi</a>.</p>`;
+    const long = `${l.title} | Learn to build mobile apps with Vi`;
     write(site, `learn/${l.id}`, page({
       url: `learn/${l.id}/`, up: '../../',
-      title: `${l.title}: Vi lesson ${i + 1}`,
-      description: `${l.summary} A free lesson on Vi, the beginner-friendly language for building React Native mobile apps.`,
+      title: long.length <= 62 ? long : `${l.title} | Learn Vi`,
+      description: clip(`${l.summary} Lesson ${i + 1} of a free course on building mobile apps with Vi and React Native.`),
       body,
-      jsonld: { '@context': 'https://schema.org', '@type': 'TechArticle', headline: l.title, description: l.summary, url: `${SITE}learn/${l.id}/`, author: AUTHOR, isPartOf: course, inLanguage: 'en' },
+      jsonld: { '@context': 'https://schema.org', '@graph': [
+        { '@type': 'TechArticle', headline: l.title, description: l.summary, url: `${SITE}learn/${l.id}/`, image: `${SITE}og.png`, author: AUTHOR, isPartOf: course, inLanguage: 'en', isAccessibleForFree: true },
+        { '@type': 'BreadcrumbList', itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Vi Studio', item: SITE },
+          { '@type': 'ListItem', position: 2, name: 'Lessons', item: `${SITE}learn/` },
+          { '@type': 'ListItem', position: 3, name: l.title, item: `${SITE}learn/${l.id}/` },
+        ] },
+      ] },
     }));
     urls.push(`learn/${l.id}/`);
   });
 
   // learn/
-  const sections = [];
-  for (const l of lessons) {
-    let s = sections.find((x) => x.name === l.section);
-    if (!s) sections.push((s = { name: l.section, items: [] }));
-    s.items.push(l);
-  }
+  const sections = sectionsOf(lessons);
   let n = 0;
   const list = sections.map((s) => `    <h2 id="${slug(s.name)}">${esc(s.name)}</h2>
     <ol class="lessons" start="${n + 1}">
@@ -149,7 +178,7 @@ ${s.items.map((l) => (n++, `      <li><a href="${l.id}/">${esc(l.title)}</a><spa
   write(site, 'learn', page({
     url: 'learn/', up: '../', type: 'website',
     title: 'Learn Vi: free lessons on building real mobile apps',
-    description: `${lessons.length} free, short lessons: build real React Native apps for Android, iOS and the web with Vi, a beginner-friendly language. From your first screen to timers, sound, screens and store builds.`,
+    description: `${lessons.length} free, short lessons on building real mobile apps for Android, iOS and the web with Vi and React Native. No experience needed.`,
     body: `    <h1>Learn Vi: build real mobile apps</h1>
     <p class="lead">${lessons.length} short lessons, from your first screen to timers, sound, several screens and store builds. No experience needed: Vi reads almost like a description of the screen, and turns it into a real React Native app.</p>
     ${TRY('../')}
@@ -164,7 +193,7 @@ ${list}`,
   write(site, 'guide', page({
     url: 'guide/', up: '../',
     title: 'The Vi language guide: everything Vi can do',
-    description: 'The complete guide to Vi, the beginner-friendly language for React Native apps: containers, layout, text, data, functions, screens, lists, timers, sound, storage, cloud, maps and more, with examples.',
+    description: 'The complete guide to Vi, the beginner-friendly language for React Native apps: layout, text, data, functions, screens, lists, sound, storage, maps and more.',
     body: `    <p class="crumbs">Language guide · for the course, see <a href="../learn/">the lessons</a></p>
     <details class="toc"><summary>Contents</summary><ol>${toc.map((t) => `<li><a href="#${t.id}">${t.html}</a></li>`).join('')}</ol></details>
     ${guide}
