@@ -50,41 +50,7 @@
   ]
 }
 </script>
-<style>
-  :root { --bg: #010106; --panel: #0d0b1a; --line: #231d3d; --text: #ece8ff; --muted: #a59dcc; --accent: #6d4aff; --accent-2: #b9a8ff; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-  a { color: var(--accent-2); }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
-  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; }
-  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; letter-spacing: .2em; text-transform: lowercase; }
-  .brand svg { width: 30px; height: 30px; }
-  nav a { margin-left: 18px; color: var(--muted); text-decoration: none; font-size: 15px; }
-  nav a:hover { color: var(--text); }
-  .hero { padding: 48px 0 24px; }
-  h1 { font-size: clamp(32px, 6vw, 52px); line-height: 1.1; margin: 0 0 18px; }
-  h2 { font-size: 28px; margin: 56px 0 14px; }
-  h3 { font-size: 19px; margin: 0 0 6px; }
-  .lead { font-size: 20px; color: var(--muted); max-width: 720px; }
-  .lead strong { color: var(--text); }
-  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 8px; }
-  .btn { display: inline-block; padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 600; border: 1px solid var(--line); color: var(--text); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .hero img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); margin-top: 32px; }
-  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font: 15px/1.55 ui-monospace, 'Cascadia Code', Consolas, monospace; color: #dcd2ff; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-  .card p { margin: 0; color: var(--muted); font-size: 16px; }
-  .examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
-  .examples figure { margin: 0; text-align: center; }
-  .examples img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
-  .examples figcaption { color: var(--muted); font-size: 15px; margin-top: 6px; }
-  details { border-bottom: 1px solid var(--line); padding: 14px 0; }
-  summary { cursor: pointer; font-weight: 600; }
-  details p { color: var(--muted); margin: 10px 0 0; }
-  footer { margin: 72px 0 40px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
-  @media (max-width: 560px) { nav a.hide-sm { display: none; } nav a { margin-left: 12px; } }
-</style>
+<link rel="stylesheet" href="../site.css" />
 </head>
 <body>
 <div class="wrap">
@@ -101,6 +67,7 @@
     <nav>
       <a href="#examples" class="hide-sm">Examples</a>
       <a href="#faq" class="hide-sm">FAQ</a>
+      <a href="../react-native/" class="hide-sm">For React Native devs</a>
       <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a>
     </nav>
   </header>
@@ -151,7 +118,7 @@ main home:
       icon: plus
       color: white</pre>
       <p>Vi compiles this to ordinary React Native code. Nothing is hidden: when you need something Vi
-        doesn't have, you can add a TypeScript file to your project and use any React Native package.</p>
+        doesn't have, you can add a TypeScript file to your project and use any React Native package. <a href="../react-native/">See the same screen in React Native and what Vi compiles it to</a>.</p>
     </section>
 
     <section>
@@ -210,7 +177,7 @@ main home:
   </main>
 
   <footer>
-    <p><a href="../">Open Vi Studio</a> · <a href="https://github.com/victor-folorunso/vi-studio/releases/latest">Download for Windows</a> · <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a> · <a href="https://github.com/victor-folorunso/vi-studio/blob/main/docs/language/guide.md">Language guide</a></p>
+    <p><a href="../">Open Vi Studio</a> · <a href="https://github.com/victor-folorunso/vi-studio/releases/latest">Download for Windows</a> · <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a> · <a href="../react-native/">Vi for React Native developers</a> · <a href="https://github.com/victor-folorunso/vi-studio/blob/main/docs/language/guide.md">Language guide</a></p>
     <p>Vi and Vi Studio are made by <a href="https://victor-folorunso.github.io/">Victor Folorunso</a> and contributors, MIT licensed.</p>
   </footer>
 </div>

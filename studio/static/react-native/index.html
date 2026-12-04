@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vi: a beginner-friendly language for building React Native apps</title>
+<meta name="description" content="Vi is an open-source language and IDE for building real React Native (Expo) apps with less UI code. See a Vi screen beside the same screen in React Native JSX, the code Vi generates, and how TypeScript and npm packages fit in." />
+<meta name="keywords" content="React Native programming language, React Native for beginners, beginner React Native app builder, Expo app builder, React Native IDE, alternative to JSX, compile to React Native, learn mobile app development, open source mobile app builder, Vi language" />
+<link rel="canonical" href="https://victor-folorunso.github.io/vi-studio/react-native/" />
+<link rel="icon" type="image/png" href="../favicon.png" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Vi Studio" />
+<meta property="og:title" content="Vi: a beginner-friendly language for building React Native apps" />
+<meta property="og:description" content="The same screen in Vi and in React Native JSX, what Vi compiles to, and how TypeScript fits in." />
+<meta property="og:url" content="https://victor-folorunso.github.io/vi-studio/react-native/" />
+<meta property="og:image" content="https://victor-folorunso.github.io/vi-studio/og.png" />
+<meta property="og:image:width" content="1280" />
+<meta property="og:image:height" content="640" />
+<meta name="twitter:card" content="summary_large_image" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Vi: a beginner-friendly language for building React Native apps",
+  "description": "How Vi compiles to React Native (Expo): a Vi screen beside the same screen in JSX, the generated code, and the TypeScript escape hatch.",
+  "url": "https://victor-folorunso.github.io/vi-studio/react-native/",
+  "image": "https://victor-folorunso.github.io/vi-studio/og.png",
+  "author": { "@type": "Person", "name": "Victor Folorunso", "url": "https://victor-folorunso.github.io/" },
+  "about": { "@type": "SoftwareApplication", "name": "Vi Studio", "url": "https://victor-folorunso.github.io/vi-studio/" }
+}
+</script>
+<link rel="stylesheet" href="../site.css" />
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="../" aria-label="Vi Studio">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <polygon points="14,20 106,20 60,102" fill="#6D4AFF" stroke="#6D4AFF" stroke-width="10" stroke-linejoin="round"/>
+        <rect x="32" y="30" width="56" height="12" rx="6" fill="#FFFFFF"/>
+        <rect x="44" y="50" width="32" height="12" rx="6" fill="#DCD2FF"/>
+        <rect x="53" y="70" width="14" height="11" rx="5.5" fill="#B9A8FF"/>
+      </svg>
+      vi studio
+    </a>
+    <nav>
+      <a href="../about/" class="hide-sm">About</a>
+      <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Vi: a beginner-friendly language for building React Native apps</h1>
+      <p class="lead"><strong>Vi is an open-source language and IDE for building real React Native apps
+        with less UI code.</strong> You describe each part of a screen in plain words; Vi compiles it to
+        React Native (Expo) for Android, iOS and the web. When you need more, TypeScript and any npm
+        package are right there.</p>
+      <div class="cta">
+        <a class="btn primary" href="../">Try Vi in your browser</a>
+        <a class="btn" href="https://github.com/victor-folorunso/vi-studio">Source on GitHub</a>
+      </div>
+    </section>
+
+    <section>
+      <h2>The same screen in Vi and in React Native</h2>
+      <p>A counter: a big purple number and a round button that adds one. On the left in Vi, on the
+        right written by hand in React Native with JSX and a style sheet.</p>
+      <div class="pair">
+        <div>
+          <h3>Vi (main.vi)</h3>
+<pre>count = 0
+
+main home:
+  color: white
+  arrange: center
+  space_between: 16
+  children:
+    big_number
+    plus_button
+
+  big_number:
+    text: "{count}"
+    text_style: 72, bold, purple
+
+  plus_button:
+    size: 20
+    color: purple
+    shape: circle
+    arrange: center
+    on_tap: count = count + 1
+    children:
+      plus_icon
+
+    plus_icon:
+      icon: plus
+      color: white</pre>
+        </div>
+        <div>
+          <h3>React Native (App.tsx, by hand)</h3>
+<pre>import { useState } from 'react';
+import {
+  View, Text, Pressable, StyleSheet,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+export default function App() {
+  const [count, setCount] = useState(0);
+  return (
+    &lt;View style={styles.home}&gt;
+      &lt;Text style={styles.bigNumber}&gt;
+        {count}
+      &lt;/Text&gt;
+      &lt;Pressable
+        style={styles.plusButton}
+        onPress={() =&gt; setCount(count + 1)}&gt;
+        &lt;Ionicons name="add" size={32}
+          color="white" /&gt;
+      &lt;/Pressable&gt;
+    &lt;/View&gt;
+  );
+}
+
+const styles = StyleSheet.create({
+  home: {
+    flex: 1, backgroundColor: 'white', gap: 16,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  bigNumber: {
+    fontSize: 72, fontWeight: 'bold', color: 'purple',
+  },
+  plusButton: {
+    width: '20%', aspectRatio: 1,
+    borderRadius: 9999,
+    backgroundColor: 'purple',
+    alignItems: 'center', justifyContent: 'center',
+  },
+});</pre>
+        </div>
+      </div>
+      <p>No imports, hooks, style objects or closing tags: a beginner reads the Vi version top to
+        bottom. <code>size: 20</code> means 20 % of the parent's width, <code>arrange: center</code>
+        centres the children both ways, and changing <code>count</code> redraws whatever uses it.</p>
+    </section>
+
+    <section>
+      <h2>What Vi compiles to</h2>
+      <p>This is the <code>App.tsx</code> the Vi compiler writes for the counter above, unedited. Each
+        Vi container becomes a React component; a small runtime (<code>Box</code>, <code>vi.state</code>)
+        turns the attributes into React Native views and styles, and makes state reactive.</p>
+<pre>// Generated by Vi from main.vi. Do not edit: changes are overwritten.
+import React from 'react';
+import { vi, Box, ViApp, type Ctx, type Ref } from './vi/runtime';
+
+// ── Config ───────────────────────────
+const CONFIG: any = vi.config({});
+
+// ── State (top-level variables) ──────
+const S: any = vi.state({
+  count: 0,
+});
+
+// ── Containers ───────────────────────
+function Home() {
+  return (
+    &lt;Box name="home" attrs={() =&gt; ({ color: 'white', arrange: 'center', space_between: 16 })}&gt;
+      &lt;Big_number /&gt;
+      &lt;Plus_button /&gt;
+    &lt;/Box&gt;
+  );
+}
+
+function Big_number() {
+  return (
+    &lt;Box
+      name="big_number"
+      attrs={() =&gt; ({
+        text: `${vi.str(S.count)}`,
+        text_style: [72, 'bold', 'purple'],
+      })}
+    /&gt;
+  );
+}
+
+function Plus_button() {
+  return (
+    &lt;Box
+      name="plus_button"
+      attrs={() =&gt; ({
+        size: 20,
+        color: 'purple',
+        shape: 'circle',
+        arrange: 'center',
+        on_tap: () =&gt; { S.count = S.count + 1; },
+      })}
+    &gt;
+      &lt;Plus_icon /&gt;
+    &lt;/Box&gt;
+  );
+}
+
+function Plus_icon() {
+  return &lt;Box name="plus_icon" attrs={() =&gt; ({ icon: 'plus', color: 'white' })} /&gt;;
+}
+
+export default function App() {
+  return &lt;ViApp main={Home} screens={{ home: Home }} config={CONFIG} /&gt;;
+}</pre>
+      <p>The output is an ordinary Expo project. Studio can export it, so you are never locked in: keep
+        working on it in plain React Native whenever you like.</p>
+    </section>
+
+    <section>
+      <h2>TypeScript and npm packages, for what Vi doesn't cover</h2>
+      <p><code>.js</code>, <code>.ts</code> and <code>.tsx</code> files in a project's <code>src/</code>
+        folder join the app like <code>.vi</code> files, with no imports. Exported functions can be
+        called from Vi, and a function that returns JSX becomes a container you can place in
+        <code>children:</code>. Packages listed in <code>config: packages:</code> are installed for you.</p>
+<pre>src/js/party.ts
+  export function celebrate() { … }
+  export function sales_chart({ data }) { return &lt;BarChart data={data} /&gt;; }
+
+src/main.vi
+  config:
+    packages: "react-native-gifted-charts"
+  win():
+    celebrate()
+  report:
+    children:
+      sales_chart(monthly_sales)</pre>
+    </section>
+
+    <section>
+      <h2>Why a language, not a component library</h2>
+      <div class="grid two">
+        <div class="card"><h3>Readable by beginners</h3><p>Screens read like a description: what a part is, how it looks, what it does when tapped. Errors are explained in plain words.</p></div>
+        <div class="card"><h3>An editor that understands it</h3><p>Vi Studio knows every attribute, so it completes, checks and explains as you type, and can jump from the running app to the code that drew it.</p></div>
+        <div class="card"><h3>Live everywhere</h3><p>The compiler runs in the browser, so the app preview updates on every keystroke, even on a phone with no install.</p></div>
+        <div class="card"><h3>Still React Native</h3><p>Expo builds for Google Play and the App Store, the whole npm ecosystem, and code you can take with you.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p><a href="../">Open Vi Studio</a> · <a href="../about/">About Vi</a> · <a href="https://github.com/victor-folorunso/vi-studio/blob/main/docs/language/guide.md">Language guide</a> · <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a></p>
+    <p>Vi and Vi Studio are made by <a href="https://victor-folorunso.github.io/">Victor Folorunso</a> and contributors, MIT licensed.</p>
+  </footer>
+</div>
+</body>
+</html>
