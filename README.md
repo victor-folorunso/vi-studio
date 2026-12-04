@@ -5,6 +5,7 @@
 [![Checks](https://github.com/victor-folorunso/vi-studio/actions/workflows/checks.yml/badge.svg)](https://github.com/victor-folorunso/vi-studio/actions/workflows/checks.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Good first issues](https://img.shields.io/github/issues/victor-folorunso/vi-studio/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/victor-folorunso/vi-studio/labels/good%20first%20issue)
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
 **Vi is a beginner-friendly programming language for building mobile apps.** It compiles to
 **React Native (Expo)**, so one Vi project runs on **Android, iOS and the web**. **Vi Studio** is its
