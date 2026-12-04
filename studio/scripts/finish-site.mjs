@@ -3,6 +3,7 @@
 import { copyFileSync, cpSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildDocsPages } from './build-docs-pages.mjs';
 
 const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const site = path.join(studio, 'build-web');
@@ -14,4 +15,5 @@ if (!existsSync(path.join(player, 'index.html'))) {
 cpSync(player, path.join(site, 'player'), { recursive: true });
 copyFileSync(path.join(site, 'index.html'), path.join(site, '404.html'));
 writeFileSync(path.join(site, '.nojekyll'), ''); // folders starting with _ are served as they are
-console.log('Site ready in build-web/');
+const pages = buildDocsPages(site, path.join(studio, '..', 'docs'));
+console.log(`Site ready in build-web/ (${pages} pages in the sitemap)`);

@@ -13,7 +13,8 @@ built-in lessons and store builds.
 
 **[Try it in your browser](https://victor-folorunso.github.io/vi-studio/)** ·
 **[Download for Windows](https://github.com/victor-folorunso/vi-studio/releases/latest)** ·
-**[Learn the language](docs/language/guide.md)** ·
+**[Free lessons](https://victor-folorunso.github.io/vi-studio/learn/)** ·
+**[Language guide](https://victor-folorunso.github.io/vi-studio/guide/)** ·
 **[About Vi](https://victor-folorunso.github.io/vi-studio/about/)** ·
 **[Contribute](CONTRIBUTING.md)**
 
