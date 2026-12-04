@@ -14,6 +14,7 @@ built-in lessons and store builds.
 **[Try it in your browser](https://victor-folorunso.github.io/vi-studio/)** ·
 **[Download for Windows](https://github.com/victor-folorunso/vi-studio/releases/latest)** ·
 **[Learn the language](docs/language/guide.md)** ·
+**[About Vi](https://victor-folorunso.github.io/vi-studio/about/)** ·
 **[Contribute](CONTRIBUTING.md)**
 
 **Vi should become the fastest and clearest way to build polished React Native app interfaces,

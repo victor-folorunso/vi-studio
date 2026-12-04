@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vi programming language: build real mobile apps, even from your phone</title>
+<meta name="description" content="Vi is a free, open-source, beginner-friendly programming language for building real mobile apps. Write Vi in Vi Studio on Windows, in your browser or on your phone, and it compiles to React Native (Expo) for Android, iOS and the web." />
+<meta name="keywords" content="Vi programming language, vilang, Vi Studio, build mobile apps, make an app on your phone, app builder for beginners, learn app development, React Native for beginners, Expo, Android app maker, iOS app maker, coding for students, free app builder, open source IDE, MIT App Inventor alternative, Thunkable alternative" />
+<link rel="canonical" href="https://victor-folorunso.github.io/vi-studio/about/" />
+<link rel="icon" type="image/png" href="../favicon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Vi Studio" />
+<meta property="og:title" content="Vi: build real mobile apps, even from your phone" />
+<meta property="og:description" content="A beginner-friendly programming language that compiles to React Native. Free, open-source IDE for desktop, browser and phone." />
+<meta property="og:url" content="https://victor-folorunso.github.io/vi-studio/about/" />
+<meta property="og:image" content="https://victor-folorunso.github.io/vi-studio/og.png" />
+<meta property="og:image:width" content="1280" />
+<meta property="og:image:height" content="640" />
+<meta name="twitter:card" content="summary_large_image" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Vi Studio",
+      "alternateName": ["Vi programming language", "vilang"],
+      "description": "A free, open-source IDE and beginner-friendly programming language for building real mobile apps. Vi compiles to React Native (Expo) for Android, iOS and the web.",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Windows, Web browser, Android, iOS",
+      "url": "https://victor-folorunso.github.io/vi-studio/",
+      "downloadUrl": "https://github.com/victor-folorunso/vi-studio/releases/latest",
+      "image": "https://victor-folorunso.github.io/vi-studio/og.png",
+      "license": "https://opensource.org/licenses/MIT",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@type": "Person", "name": "Victor Folorunso", "url": "https://victor-folorunso.github.io/" },
+      "sameAs": ["https://github.com/victor-folorunso/vi-studio"]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Is Vi free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Vi and Vi Studio are free and open source under the MIT license." } },
+        { "@type": "Question", "name": "Can I build an app on my phone with Vi?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Vi Studio runs in the browser on any phone, tablet or computer, with nothing to install, and shows your app running as you type." } },
+        { "@type": "Question", "name": "What does Vi compile to?", "acceptedAnswer": { "@type": "Answer", "text": "Ordinary React Native (Expo) code, so one Vi project runs on Android, iOS and the web, and any React Native package can be used." } },
+        { "@type": "Question", "name": "Is Vi related to the vi text editor or to Visual Studio?", "acceptedAnswer": { "@type": "Answer", "text": "No. Vi is a programming language for mobile apps and Vi Studio is its own IDE. It is not the vi or Vim text editor, and not Microsoft Visual Studio." } },
+        { "@type": "Question", "name": "Can I publish a Vi app to Google Play and the App Store?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The desktop Vi Studio makes store builds for Google Play and the App Store with Expo's cloud build service." } }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  :root { --bg: #010106; --panel: #0d0b1a; --line: #231d3d; --text: #ece8ff; --muted: #a59dcc; --accent: #6d4aff; --accent-2: #b9a8ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  a { color: var(--accent-2); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; letter-spacing: .2em; text-transform: lowercase; }
+  .brand svg { width: 30px; height: 30px; }
+  nav a { margin-left: 18px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav a:hover { color: var(--text); }
+  .hero { padding: 48px 0 24px; }
+  h1 { font-size: clamp(32px, 6vw, 52px); line-height: 1.1; margin: 0 0 18px; }
+  h2 { font-size: 28px; margin: 56px 0 14px; }
+  h3 { font-size: 19px; margin: 0 0 6px; }
+  .lead { font-size: 20px; color: var(--muted); max-width: 720px; }
+  .lead strong { color: var(--text); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 8px; }
+  .btn { display: inline-block; padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 600; border: 1px solid var(--line); color: var(--text); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .hero img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); margin-top: 32px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; overflow-x: auto; font: 15px/1.55 ui-monospace, 'Cascadia Code', Consolas, monospace; color: #dcd2ff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 16px; }
+  .examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+  .examples figure { margin: 0; text-align: center; }
+  .examples img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+  .examples figcaption { color: var(--muted); font-size: 15px; margin-top: 6px; }
+  details { border-bottom: 1px solid var(--line); padding: 14px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+  footer { margin: 72px 0 40px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+  @media (max-width: 560px) { nav a.hide-sm { display: none; } nav a { margin-left: 12px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="../" aria-label="Vi Studio">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <polygon points="14,20 106,20 60,102" fill="#6D4AFF" stroke="#6D4AFF" stroke-width="10" stroke-linejoin="round"/>
+        <rect x="32" y="30" width="56" height="12" rx="6" fill="#FFFFFF"/>
+        <rect x="44" y="50" width="32" height="12" rx="6" fill="#DCD2FF"/>
+        <rect x="53" y="70" width="14" height="11" rx="5.5" fill="#B9A8FF"/>
+      </svg>
+      vi studio
+    </a>
+    <nav>
+      <a href="#examples" class="hide-sm">Examples</a>
+      <a href="#faq" class="hide-sm">FAQ</a>
+      <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Vi: build real mobile apps, even from your phone</h1>
+      <p class="lead"><strong>Vi is a beginner-friendly programming language for making mobile apps.</strong>
+        You describe your screens in plain words, and Vi turns them into a real React Native (Expo) app
+        for Android, iOS and the web. <strong>Vi Studio</strong>, its free and open-source editor, runs on
+        Windows, in any web browser and on your phone, with your app running live beside the code.</p>
+      <div class="cta">
+        <a class="btn primary" href="../">Open Vi Studio in your browser</a>
+        <a class="btn" href="https://github.com/victor-folorunso/vi-studio/releases/latest">Download for Windows</a>
+        <a class="btn" href="https://github.com/victor-folorunso/vi-studio">Star on GitHub</a>
+      </div>
+      <img src="../og.png" width="1280" height="640" alt="Vi Studio: Vi code on the left and the mobile app it makes running in a phone on the right" />
+    </section>
+
+    <section>
+      <h2>What Vi code looks like</h2>
+      <p>A whole counter app: a big number and a round button that adds one. Each part of the screen is
+        named, and its look and behaviour are written underneath it.</p>
+<pre>count = 0
+
+main home:
+  color: white
+  arrange: center
+  space_between: 16
+  children:
+    big_number
+    plus_button
+
+  big_number:
+    text: "{count}"
+    text_style: 72, bold, purple
+
+  plus_button:
+    size: 20
+    color: purple
+    shape: circle
+    arrange: center
+    on_tap: count = count + 1
+    children:
+      plus_icon
+
+    plus_icon:
+      icon: plus
+      color: white</pre>
+      <p>Vi compiles this to ordinary React Native code. Nothing is hidden: when you need something Vi
+        doesn't have, you can add a TypeScript file to your project and use any React Native package.</p>
+    </section>
+
+    <section>
+      <h2>Make an app on your phone, a laptop or a school computer</h2>
+      <p>You don't need a powerful computer, a paid tool or years of experience. Open Vi Studio in the
+        browser on any phone, tablet or computer and start building right away: nothing to install, no
+        account, and your projects stay in your browser. When you are ready, scan a QR code to run the
+        app on your own phone, or download the desktop app for Windows to make builds for Google Play
+        and the App Store.</p>
+    </section>
+
+    <section>
+      <h2>What you get with Vi Studio</h2>
+      <div class="grid">
+        <div class="card"><h3>A live app preview</h3><p>Your app runs in a phone frame next to the code and updates as you type. No build step and no reload button.</p></div>
+        <div class="card"><h3>Inspect and drag</h3><p>Tap anything on the phone to jump to its code. Spacing is drawn in colour, and you can drag things around while the code follows.</p></div>
+        <div class="card"><h3>36 built-in lessons</h3><p>Learn app development step by step, from your first screen to lists, timers, sound, several screens and store builds.</p></div>
+        <div class="card"><h3>Friendly errors</h3><p>Mistakes are explained in plain words, with the fix suggested where possible, so beginners aren't stuck.</p></div>
+        <div class="card"><h3>Real apps for every platform</h3><p>One project runs on Android, iOS and the web, with an app icon, a splash screen and phone, tablet and desktop layouts.</p></div>
+        <div class="card"><h3>Built-in device features</h3><p>Icons, maps, storage, cloud data and sign-in, notifications, camera, sound, animations and games are all part of the language.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Who Vi is for</h2>
+      <ul>
+        <li><strong>Students and beginners</strong> who want to build a real app, not just a demo, and learn programming along the way.</li>
+        <li><strong>Teachers</strong> who need a free tool that works on whatever devices their class has, phones included.</li>
+        <li><strong>People who have outgrown block-based tools</strong> such as Scratch or MIT App Inventor and want to write real code.</li>
+        <li><strong>React Native developers</strong> who want a faster, clearer way to write polished app interfaces while keeping the whole React Native ecosystem.</li>
+      </ul>
+    </section>
+
+    <section id="examples">
+      <h2>Example apps made with Vi</h2>
+      <p>Each one opens as a ready-made project in Vi Studio, so you can read the code and change it.</p>
+      <div class="examples">
+        <figure><img src="../examples/counter.webp" alt="Counter app made with Vi" width="300" height="556" /><figcaption>Counter</figcaption></figure>
+        <figure><img src="../examples/todo.webp" alt="To-do list app made with Vi" width="300" height="556" /><figcaption>To-do list</figcaption></figure>
+        <figure><img src="../examples/tictactoe.webp" alt="Tic-tac-toe game made with Vi" width="300" height="556" /><figcaption>Tic-tac-toe</figcaption></figure>
+        <figure><img src="../examples/comet.webp" alt="Comet arcade game made with Vi" width="300" height="556" /><figcaption>Comet game</figcaption></figure>
+        <figure><img src="../examples/tripbuddy.webp" alt="Trip Buddy travel app made with Vi, with trips, money, a journal and a map" width="300" height="556" /><figcaption>Trip Buddy</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Questions</h2>
+      <details open><summary>Is Vi free?</summary><p>Yes. Vi and Vi Studio are free and open source under the MIT license. The code is on <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a>.</p></details>
+      <details><summary>Can I build an app on my phone?</summary><p>Yes. Vi Studio runs in the browser on any phone, with the app running as you type. Download a project at any time to keep a copy or to open it in the desktop app.</p></details>
+      <details><summary>What does Vi compile to?</summary><p>Ordinary React Native (Expo) code, so one project runs on Android, iOS and the web, and any React Native package can be used.</p></details>
+      <details><summary>Is Vi related to the vi text editor or to Visual Studio?</summary><p>No. Vi is a programming language for mobile apps, and Vi Studio is its own editor. It is not the vi or Vim text editor, and not Microsoft Visual Studio or VS Code.</p></details>
+      <details><summary>Is Vi a no-code app builder?</summary><p>No, but it is close to how you would describe a screen in words, so it is a gentle first programming language. You write real code that you can read, share and keep, and nothing locks you in.</p></details>
+      <details><summary>Can I publish to Google Play and the App Store?</summary><p>Yes. The desktop Vi Studio makes store builds with Expo's cloud build service, and the lessons walk you through it.</p></details>
+      <details><summary>How can I help?</summary><p>Try it and tell us what was confusing, share an app you made, or pick an issue labelled “good first issue” on GitHub. The <a href="https://github.com/victor-folorunso/vi-studio/blob/main/CONTRIBUTING.md">contributing guide</a> explains the setup.</p></details>
+    </section>
+  </main>
+
+  <footer>
+    <p><a href="../">Open Vi Studio</a> · <a href="https://github.com/victor-folorunso/vi-studio/releases/latest">Download for Windows</a> · <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a> · <a href="https://github.com/victor-folorunso/vi-studio/blob/main/docs/language/guide.md">Language guide</a></p>
+    <p>Vi and Vi Studio are made by <a href="https://victor-folorunso.github.io/">Victor Folorunso</a> and contributors, MIT licensed.</p>
+  </footer>
+</div>
+</body>
+</html>

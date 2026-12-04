@@ -6,7 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vi Studio: build real mobile apps in your browser</title>
     <meta name="description" content="Vi is a beginner-friendly programming language for mobile apps. Write Vi in your browser or on your phone and watch a real React Native app run for Android, iOS and the web. Free and open source." />
-    <meta name="keywords" content="Vi, programming language, mobile app development, React Native, Expo, beginners, students, IDE, Android, iOS, open source" />
+    <meta name="keywords" content="Vi programming language, vilang, Vi Studio, build mobile apps, make an app on your phone, app builder for beginners, learn app development, React Native for beginners, Expo, Android, iOS, coding for students, free open source IDE" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Vi Studio","alternateName":["Vi programming language","vilang"],
+       "description":"A free, open-source IDE and beginner-friendly programming language for building real mobile apps. Vi compiles to React Native (Expo) for Android, iOS and the web.",
+       "applicationCategory":"DeveloperApplication","operatingSystem":"Windows, Web browser, Android, iOS",
+       "url":"https://victor-folorunso.github.io/vi-studio/","downloadUrl":"https://github.com/victor-folorunso/vi-studio/releases/latest",
+       "image":"https://victor-folorunso.github.io/vi-studio/og.png","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,
+       "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"sameAs":["https://github.com/victor-folorunso/vi-studio"]}
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Vi Studio" />
     <meta property="og:title" content="Vi: build real mobile apps, even from your phone" />
@@ -31,6 +39,11 @@
       #vi-boot b { font-size: 15px; font-weight: 600; letter-spacing: .3em; text-transform: lowercase; color: #ece8ff; }
       #vi-boot .bar { width: 120px; height: 3px; border-radius: 3px; background: rgba(109, 74, 255, .2); overflow: hidden; }
       #vi-boot .bar i { display: block; width: 40%; height: 100%; border-radius: 3px; background: #6d4aff; animation: vi-boot-slide 1.1s ease-in-out infinite; }
+      #vi-boot h1 { margin: 22px 0 0; font-size: 15px; font-weight: 500; color: #ece8ff; text-align: center; max-width: 340px; padding: 0 20px; }
+      #vi-boot p { margin: 0; font-size: 13px; line-height: 1.55; color: #8f86b8; text-align: center; max-width: 380px; padding: 0 20px; }
+      #vi-boot a { color: #b9a8ff; }
+      /* The words and links are for the website; the desktop app shows only the mark. */
+      .desktop #vi-boot h1, .desktop #vi-boot p { display: none; }
       @keyframes vi-boot-float { 50% { transform: translateY(-6px); } }
       @keyframes vi-boot-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
       @media (prefers-reduced-motion: reduce) {
@@ -41,6 +54,7 @@
     %sveltekit.head%
   </head>
   <body>
+    <script>if ('__TAURI_INTERNALS__' in window) document.documentElement.classList.add('desktop');</script>
     <div id="vi-boot" role="status" aria-label="Vi Studio is loading">
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <polygon points="14,20 106,20 60,102" fill="#6D4AFF" stroke="#6D4AFF" stroke-width="10" stroke-linejoin="round"/>
@@ -50,7 +64,12 @@
       </svg>
       <b>vi studio</b>
       <div class="bar"><i></i></div>
-      <noscript>Vi Studio needs JavaScript turned on.</noscript>
+      <h1>Build real mobile apps in your browser, even from your phone</h1>
+      <p>Vi is a beginner-friendly programming language that compiles to React Native (Expo) for
+        Android, iOS and the web. Vi Studio is its free, open-source editor with a live app preview and
+        built-in lessons. <a href="%sveltekit.assets%/about/">About Vi</a> ·
+        <a href="https://github.com/victor-folorunso/vi-studio">GitHub</a></p>
+      <noscript><p>Vi Studio needs JavaScript turned on. <a href="%sveltekit.assets%/about/">Read about Vi</a>.</p></noscript>
     </div>
     <div style="display: contents">%sveltekit.body%</div>
   </body>
